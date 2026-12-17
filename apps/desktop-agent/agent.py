@@ -17,7 +17,14 @@ except ImportError:
     Image = None
 
 DANGEROUS_ACTIONS = {"delete", "pay", "purchase", "send_email", "publish"}
+APP_ALLOWLIST = {"chrome.exe", "msedge.exe", "code.exe", "explorer.exe"}
 SCREENSHOT_DIR = Path(__file__).resolve().parent / "screenshots"
+LOG_FILE = Path(__file__).resolve().parent / "agent_actions.log"
+
+
+def _log_action(action: str, details: str) -> None:
+    with LOG_FILE.open("a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} | {action} | {details}\n")
 
 
 def confirm_action(action_name: str, details: str) -> bool:
@@ -47,8 +54,10 @@ def execute_action(action: str, **kwargs) -> None:
         return
     pyautogui.FAILSAFE = True
     if not confirm_action(action, str(kwargs)):
+        _log_action("BLOCKED", f"{action} {kwargs}")
         print(f"Blocked '{action}' by safety check.")
         return
+    _log_action(action, str(kwargs))
 
     if action == "click":
         pyautogui.click(kwargs["x"], kwargs["y"])

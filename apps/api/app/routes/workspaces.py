@@ -91,6 +91,17 @@ def get_jobs(workspace_id: str, acc_session: str | None = Cookie(default=None)):
     return {"scheduled": list_scheduled_jobs(), "history": JOB_HISTORY[-50:]}
 
 
+@router.post("/workspaces/{workspace_id}/agent/pair")
+def create_agent_pairing_code(workspace_id: str, acc_session: str | None = Cookie(default=None)):
+    import secrets
+
+    uid = get_current_user_id(acc_session)
+    require_workspace_role(workspace_id, uid, WRITE_ROLES)
+    code = f"{secrets.randbelow(900000) + 100000}"
+    log_audit(workspace_id, uid or "", "desktop_agent_pair_code", code[-2:])
+    return {"pairing_code": code, "expires_in_seconds": 300}
+
+
 @router.get("/workspaces/{workspace_id}/accounts", response_model=list[SocialAccount])
 def list_social_accounts(workspace_id: str, acc_session: str | None = Cookie(default=None)):
     uid = get_current_user_id(acc_session)
