@@ -375,7 +375,9 @@ export default function LandingPage() {
       <footer className="border-t border-[#E2E8F0] bg-[#F8FAFC] py-10 px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 text-xs text-[#475569]">
           <div>
-            <div className="font-semibold text-[#0F172A] mb-2">{COPY.appName}</div>
+            <div className="mb-2">
+              <KlyntLogo />
+            </div>
             <p>Manage every inbox, campaign, and workflow in one calm workspace.</p>
           </div>
           <div className="space-y-1.5">
