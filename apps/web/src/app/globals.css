@@ -1,6 +1,19 @@
 @import "tailwindcss";
 
 :root {
+  --bg: #F8FAFC;
+  --sidebar: #FFFFFF;
+  --panel: #FFFFFF;
+  --border: #E2E8F0;
+  --border-subtle: #F1F5F9;
+  --text: #0F172A;
+  --muted: #475569;
+  --accent: #4F46E5;
+  --success: #10B981;
+  --active-nav: #EEF2FF;
+}
+
+[data-theme="dark"] {
   --bg: #0A0A0F;
   --sidebar: #0D0D14;
   --panel: #12121A;

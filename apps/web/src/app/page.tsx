@@ -1,1717 +1,192 @@
-"use client";
-
-import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
-  LayoutDashboard,
+  Repeat,
   Share2,
   Inbox,
-  Workflow,
-  Search,
   Send,
+  Search,
   Monitor,
-  Plus,
-  ChevronDown,
-  Check,
-  Calendar,
-  Kanban,
-  FileText,
-  Menu,
-  X,
-  RefreshCw,
-  BarChart3,
-  Repeat,
-  Shield,
-  Activity,
+  ArrowRight,
+  CheckCircle2,
 } from "lucide-react";
 import { COPY } from "@/lib/copy";
-import { useApiHealth } from "@/hooks/useApiHealth";
-import { ConnectionsView, ConnectionCard } from "@/components/ConnectionsView";
 
-type NavId =
-  | "workspace"
-  | "connections"
-  | "social"
-  | "inbox"
-  | "workflows"
-  | "seo"
-  | "sales"
-  | "analytics"
-  | "repurpose"
-  | "auditLog"
-  | "jobs"
-  | "agent";
-
-type Platform =
-  | "facebook"
-  | "instagram"
-  | "youtube"
-  | "linkedin"
-  | "x"
-  | "tiktok"
-  | "whatsapp";
-
-interface Workspace {
-  id: string;
-  name: string;
-  description?: string;
-}
-
-interface SocialAccount {
-  id: string;
-  workspace_id: string;
-  platform: Platform;
-  account_name: string;
-  handle: string;
-  is_active: boolean;
-}
-
-interface InboxMessage {
-  id: string;
-  platform: Platform;
-  sender: string;
-  message_type: string;
-  content: string;
-  is_read: boolean;
-}
-
-interface AutomationRule {
-  id: string;
-  workspace_id: string;
-  name: string;
-  trigger: string;
-  action: string;
-  is_active: boolean;
-}
-
-interface SeoAudit {
-  id: string;
-  domain: string;
-  target_keyword: string;
-  geo_score: number;
-}
-
-interface Lead {
-  id: string;
-  company: string;
-  contact_email: string;
-  verified: boolean;
-  stage: string;
-}
-
-interface CompetitorTrack {
-  id: string;
-  domain: string;
-  ad_platforms: string;
-  tracked_tags: string;
-  active_ads_count: number;
-  estimated_monthly_traffic: string;
-}
-
-interface RepurposeWorkflow {
-  id: string;
-  name: string;
-  source_platform: string;
-  source_content_type: string;
-  destination_platform: string;
-  publish_mode: string;
-  remove_watermark: boolean;
-  burn_captions: boolean;
-  is_active: boolean;
-  queue_count: number;
-}
-
-const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType }[] = [
-  { id: "workspace", label: COPY.nav.workspace, icon: LayoutDashboard },
-  { id: "connections", label: "Connections", icon: Share2 },
-  { id: "social", label: COPY.nav.social, icon: Share2 },
-  { id: "inbox", label: COPY.nav.inbox, icon: Inbox },
-  { id: "workflows", label: COPY.nav.workflows, icon: Workflow },
-  { id: "seo", label: COPY.nav.seo, icon: Search },
-  { id: "sales", label: COPY.nav.sales, icon: Send },
-  { id: "analytics", label: COPY.nav.analytics, icon: BarChart3 },
-  { id: "repurpose", label: COPY.nav.repurpose, icon: Repeat },
-  { id: "auditLog", label: COPY.nav.auditLog, icon: Shield },
-  { id: "jobs", label: COPY.nav.jobs, icon: Activity },
-  { id: "agent", label: COPY.nav.agent, icon: Monitor },
+const FEATURES = [
+  {
+    icon: Repeat,
+    title: "Auto-Repurpose Workflows",
+    desc: "Connect one source like YouTube or Google Drive and automatically distribute to Reels, Shorts, TikTok, and LinkedIn.",
+    badge: "Workflows",
+    badgeCls: "bg-indigo-50 text-indigo-700",
+  },
+  {
+    icon: Share2,
+    title: "Multi-Account Social Hub",
+    desc: "Manage unlimited brand workspaces, pages, and channels from a single Notion-style command center.",
+    badge: "Social",
+    badgeCls: "bg-rose-50 text-rose-700",
+  },
+  {
+    icon: Inbox,
+    title: "Unified Inbox",
+    desc: "Read and reply to DMs and comments across all connected platforms without switching tabs.",
+    badge: "Inbox",
+    badgeCls: "bg-emerald-50 text-emerald-700",
+  },
+  {
+    icon: Send,
+    title: "AI Sales & Outreach",
+    desc: "Verify leads, run personalized outreach sequences, and track replies in one pipeline.",
+    badge: "Outreach",
+    badgeCls: "bg-amber-50 text-amber-700",
+  },
+  {
+    icon: Search,
+    title: "SEO & GEO Visibility",
+    desc: "Audit domains, track target keywords, and monitor how your brand appears in AI answer engines.",
+    badge: "SEO / GEO",
+    badgeCls: "bg-sky-50 text-sky-700",
+  },
+  {
+    icon: Monitor,
+    title: "Windows Desktop Agent",
+    desc: "Built-in voice and screen assistant with safety confirmations and emergency stop.",
+    badge: "Desktop",
+    badgeCls: "bg-slate-100 text-slate-700",
+  },
 ];
 
-const PAGE_ITEMS = [
-  { id: "calendar", label: COPY.nav.calendar, icon: Calendar },
-  { id: "board", label: COPY.nav.board, icon: Kanban },
-  { id: "notes", label: COPY.nav.notes, icon: FileText },
-];
-
-const PLATFORMS: { value: Platform; label: string }[] = [
-  { value: "facebook", label: "Facebook Page" },
-  { value: "instagram", label: "Instagram" },
-  { value: "youtube", label: "YouTube Channel" },
-  { value: "linkedin", label: "LinkedIn" },
-  { value: "x", label: "X (Twitter)" },
-  { value: "tiktok", label: "TikTok" },
-  { value: "whatsapp", label: "WhatsApp" },
-];
-
-const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-export default function Home() {
-  const { status: apiStatus, healthUrl, baseUrl, retry: retryHealth } =
-    useApiHealth();
-  const apiBase = `${baseUrl}/api/v1`;
-
-  const [activeNav, setActiveNav] = useState<NavId>("workspace");
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  // Workspaces state
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [wsLoading, setWsLoading] = useState(true);
-  const [activeWs, setActiveWs] = useState<Workspace | null>(null);
-  const [showWsMenu, setShowWsMenu] = useState(false);
-  const [newWsName, setNewWsName] = useState("");
-
-  // Module data
-  const [accounts, setAccounts] = useState<SocialAccount[]>([]);
-  const [inbox, setInbox] = useState<InboxMessage[]>([]);
-  const [automations, setAutomations] = useState<AutomationRule[]>([]);
-  const [seoAudits, setSeoAudits] = useState<SeoAudit[]>([]);
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [competitors, setCompetitors] = useState<CompetitorTrack[]>([]);
-  const [repurposeList, setRepurposeList] = useState<RepurposeWorkflow[]>([]);
-  const [connections, setConnections] = useState<ConnectionCard[]>([]);
-
-  // Form states
-  const [platform, setPlatform] = useState<Platform>("facebook");
-  const [accountName, setAccountName] = useState("");
-  const [handle, setHandle] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const [autoName, setAutoName] = useState("");
-  const [autoTrigger, setAutoTrigger] = useState("new_comment");
-  const [autoAction, setAutoAction] = useState("ai_reply");
-
-  const [aiProvider, setAiProvider] = useState("gemini");
-  const [aiModel, setAiModel] = useState("gemini-2.5-flash");
-  const [aiKey, setAiKey] = useState("");
-  const [aiConfigured, setAiConfigured] = useState(false);
-
-  const [seoDomain, setSeoDomain] = useState("");
-  const [seoKeyword, setSeoKeyword] = useState("");
-  const [leadCompany, setLeadCompany] = useState("");
-  const [leadEmail, setLeadEmail] = useState("");
-  const [compDomain, setCompDomain] = useState("");
-  const [compPlatforms, setCompPlatforms] = useState("Meta, Google");
-  const [compTags, setCompTags] = useState("");
-  const [repName, setRepName] = useState("");
-  const [repSource, setRepSource] = useState("instagram");
-  const [repDest, setRepDest] = useState("youtube");
-  const [repMode, setRepMode] = useState("auto");
-  const [repNoWatermark, setRepNoWatermark] = useState(true);
-  const [repCaptions, setRepCaptions] = useState(true);
-
-  const loadWorkspaces = useCallback(async () => {
-    setWsLoading(true);
-    try {
-      const res = await fetch(`${apiBase}/workspaces`, { cache: "no-store" });
-      if (!res.ok) {
-        setWorkspaces([]);
-        setActiveWs(null);
-        return;
-      }
-      const list: Workspace[] = await res.json();
-      setWorkspaces(list);
-      setActiveWs((prev) =>
-        prev && list.some((w) => w.id === prev.id) ? prev : list[0] ?? null
-      );
-    } catch {
-      setWorkspaces([]);
-      setActiveWs(null);
-    } finally {
-      setWsLoading(false);
-    }
-  }, [apiBase]);
-
-  useEffect(() => {
-    const timer = setTimeout(loadWorkspaces, 0);
-    return () => clearTimeout(timer);
-  }, [loadWorkspaces]);
-
-  useEffect(() => {
-    if (!activeWs) {
-      const timer = setTimeout(() => {
-        setAccounts([]);
-        setInbox([]);
-        setAutomations([]);
-        setSeoAudits([]);
-        setLeads([]);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-    const wsId = activeWs.id;
-    async function loadModuleData() {
-      try {
-        const [accRes, inbRes, autoRes, seoRes, leadRes, compRes, repRes, aiRes, connRes] =
-          await Promise.all([
-            fetch(`${apiBase}/workspaces/${wsId}/accounts`),
-            fetch(`${apiBase}/workspaces/${wsId}/inbox`),
-            fetch(`${apiBase}/workspaces/${wsId}/automations`),
-            fetch(`${apiBase}/workspaces/${wsId}/seo`),
-            fetch(`${apiBase}/workspaces/${wsId}/leads`),
-            fetch(`${apiBase}/workspaces/${wsId}/analytics/competitors`),
-            fetch(`${apiBase}/workspaces/${wsId}/repurpose`),
-            fetch(`${apiBase}/workspaces/${wsId}/ai-settings`),
-            fetch(`${apiBase}/workspaces/${wsId}/connections`),
-          ]);
-        if (accRes.ok) setAccounts(await accRes.json());
-        if (inbRes.ok) setInbox(await inbRes.json());
-        if (autoRes.ok) setAutomations(await autoRes.json());
-        if (seoRes.ok) setSeoAudits(await seoRes.json());
-        if (leadRes.ok) setLeads(await leadRes.json());
-        if (compRes.ok) setCompetitors(await compRes.json());
-        if (repRes.ok) setRepurposeList(await repRes.json());
-        if (connRes.ok) setConnections(await connRes.json());
-        if (aiRes.ok) {
-          const aiData = await aiRes.json();
-          if (aiData) {
-            setAiProvider(aiData.provider);
-            setAiModel(aiData.model);
-            setAiConfigured(true);
-          } else {
-            setAiConfigured(false);
-          }
-        }
-      } catch {
-        // Handled by apiStatus
-      }
-    }
-    loadModuleData();
-  }, [activeWs, apiBase]);
-
-  async function handleCreateWorkspace(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newWsName.trim() || apiStatus !== "connected") return;
-    const res = await fetch(`${apiBase}/workspaces`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newWsName.trim() }),
-    });
-    if (res.ok) {
-      const ws: Workspace = await res.json();
-      setWorkspaces((prev) => [...prev, ws]);
-      setActiveWs(ws);
-      setNewWsName("");
-      setShowWsMenu(false);
-    }
-  }
-
-  async function handleAddAccount(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeWs || !accountName.trim() || !handle.trim()) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`${apiBase}/accounts`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          workspace_id: activeWs.id,
-          platform,
-          account_name: accountName.trim(),
-          handle: handle.trim(),
-        }),
-      });
-      if (res.ok) {
-        const created: SocialAccount = await res.json();
-        setAccounts((prev) => [...prev, created]);
-        setAccountName("");
-        setHandle("");
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  // Setup steps computed from real state
-  const setupSteps = [
-    {
-      ...COPY.workspaceHome.steps.workspace,
-      done: workspaces.length > 0,
-      onAction: () => setShowWsMenu(true),
-    },
-    {
-      ...COPY.workspaceHome.steps.account,
-      done: accounts.length > 0,
-      onAction: () => setActiveNav("social"),
-    },
-    {
-      ...COPY.workspaceHome.steps.post,
-      done: false,
-      onAction: () => setActiveNav("social"),
-    },
-    {
-      ...COPY.workspaceHome.steps.model,
-      done: aiConfigured,
-      onAction: () => setActiveNav("workflows"),
-    },
-    {
-      ...COPY.workspaceHome.steps.teammate,
-      done: false,
-      onAction: () => setShowWsMenu(true),
-    },
-  ];
-  const completedCount = setupSteps.filter((s) => s.done).length;
-
-  const [todayIndex, setTodayIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setTodayIndex((new Date().getDay() + 6) % 7);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const activeNavLabel =
-    NAV_ITEMS.find((n) => n.id === activeNav)?.label ?? COPY.nav.workspace;
-
-  useEffect(() => {
-    document.title = `${activeNavLabel} | ${COPY.appName}`;
-  }, [activeNavLabel]);
-  const breadcrumbWs = wsLoading
-    ? COPY.loading
-    : activeWs?.name ?? COPY.noWorkspace;
-
-  const sidebarContent = (
-    <div className="flex flex-col h-full justify-between p-3 bg-[var(--sidebar)] border-r border-[var(--border-subtle)] w-[232px]">
-      <div className="space-y-3">
-        {/* Workspace Switcher */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowWsMenu((v) => !v)}
-            className="w-full h-8 flex items-center justify-between px-2 rounded-[6px] hover:bg-[var(--active-nav)] transition text-[13px] font-medium text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-          >
-            {wsLoading ? (
-              <span className="h-3.5 w-28 rounded bg-[var(--active-nav)] animate-pulse" />
-            ) : (
-              <span className="flex items-center gap-2 truncate">
-                <span className="w-5 h-5 rounded-[4px] bg-[var(--active-nav)] border border-[var(--border)] flex items-center justify-center text-[11px] font-semibold shrink-0">
-                  {activeWs?.name?.[0]?.toUpperCase() ?? "—"}
-                </span>
-                <span className="truncate">
-                  {activeWs?.name ?? COPY.noWorkspace}
-                </span>
-              </span>
-            )}
-            <ChevronDown
-              size={16}
-              strokeWidth={1.6}
-              className="text-[var(--muted)] shrink-0"
-            />
-          </button>
-
-          {showWsMenu && (
-            <div className="absolute left-0 right-0 top-9 z-30 p-2 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-1.5">
-              {workspaces.length === 0 ? (
-                <div className="px-2 py-1 text-xs text-[var(--muted)]">
-                  {COPY.noWorkspace}
-                </div>
-              ) : (
-                workspaces.map((ws) => (
-                  <button
-                    key={ws.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveWs(ws);
-                      setShowWsMenu(false);
-                    }}
-                    className={`w-full text-left px-2 py-1.5 rounded-[6px] text-xs transition ${
-                      activeWs?.id === ws.id
-                        ? "bg-[var(--active-nav)] text-[var(--text)] font-medium"
-                        : "text-[var(--muted)] hover:bg-[var(--active-nav)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {ws.name}
-                  </button>
-                ))
-              )}
-              <form
-                onSubmit={handleCreateWorkspace}
-                className="flex gap-1 pt-1.5 border-t border-[var(--border-subtle)]"
-              >
-                <input
-                  type="text"
-                  placeholder={COPY.createWorkspace}
-                  value={newWsName}
-                  onChange={(e) => setNewWsName(e.target.value)}
-                  className="flex-1 min-w-0 bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-2 py-1 text-xs text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--accent)]"
-                />
-                <button
-                  type="submit"
-                  aria-label={COPY.createWorkspace}
-                  className="px-2 py-1 rounded-[6px] bg-[var(--accent)] text-white text-xs font-medium hover:opacity-90"
-                >
-                  <Plus size={14} strokeWidth={1.6} />
-                </button>
-              </form>
-            </div>
-          )}
-        </div>
-
-        {/* Search Button */}
-        <button
-          type="button"
-          className="w-full h-8 flex items-center justify-between px-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--text)] transition text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-        >
-          <span className="flex items-center gap-2">
-            <Search size={14} strokeWidth={1.6} />
-            <span>{COPY.searchPlaceholder}</span>
-          </span>
-          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg)] border border-[var(--border-subtle)]">
-            {COPY.searchShortcut}
-          </kbd>
-        </button>
-
-        {/* Modules */}
-        <div>
-          <div className="text-[11px] font-medium text-[var(--muted)] px-2 mb-1">
-            {COPY.nav.modulesLabel}
-          </div>
-          <nav aria-label="Modules" className="space-y-0.5">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveNav(item.id);
-                    setDrawerOpen(false);
-                  }}
-                  className={`w-full h-8 flex items-center gap-2.5 px-2 rounded-[6px] text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
-                    active
-                      ? "bg-[var(--active-nav)] text-[var(--text)] font-medium"
-                      : "text-[var(--muted)] hover:bg-[var(--active-nav)]/60 hover:text-[var(--text)]"
-                  }`}
-                >
-                  <Icon size={16} strokeWidth={1.6} />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Pages */}
-        <div>
-          <div className="text-[11px] font-medium text-[var(--muted)] px-2 mb-1">
-            {COPY.nav.pagesLabel}
-          </div>
-          <nav aria-label="Pages" className="space-y-0.5">
-            {PAGE_ITEMS.map((page) => {
-              const Icon = page.icon;
-              return (
-                <button
-                  key={page.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveNav("workspace");
-                    setDrawerOpen(false);
-                  }}
-                  className="w-full h-8 flex items-center gap-2.5 px-2 rounded-[6px] text-[13px] text-[var(--muted)] hover:bg-[var(--active-nav)]/60 hover:text-[var(--text)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                >
-                  <Icon size={16} strokeWidth={1.6} />
-                  <span className="truncate">{page.label}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setShowWsMenu(true)}
-              className="w-full h-8 flex items-center gap-2.5 px-2 rounded-[6px] text-[13px] text-[var(--muted)] hover:bg-[var(--active-nav)]/60 hover:text-[var(--text)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-            >
-              <Plus size={16} strokeWidth={1.6} />
-              <span>{COPY.nav.newPage}</span>
-            </button>
-          </nav>
-        </div>
-      </div>
-
-      {/* User Row */}
-      <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2.5 px-2 py-1">
-        <span className="w-6 h-6 rounded-full bg-[var(--active-nav)] border border-[var(--border)] flex items-center justify-center text-[11px] font-medium text-[var(--text)] shrink-0">
-          {COPY.user.initials}
-        </span>
-        <div className="min-w-0">
-          <div className="text-[13px] font-medium text-[var(--text)] truncate">
-            {COPY.user.name}
-          </div>
-          <div className="text-[11px] text-[var(--muted)] truncate">
-            {COPY.user.role}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
+export default function LandingPage() {
   return (
-    <div className="flex h-screen bg-[#0A0A0F] text-[#F4F4F6] relative overflow-hidden">
-      {/* Subtle top-center ambient aura */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(99,102,241,0.14),transparent)]" />
-      {/* Desktop Sidebar (>= 900px) */}
-      <aside className="hidden min-[900px]:block shrink-0">
-        {sidebarContent}
-      </aside>
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-[#E2E8F0]">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 font-semibold text-base">
+            <span className="w-7 h-7 rounded-lg bg-[#4F46E5] text-white flex items-center justify-center text-xs font-bold">
+              A
+            </span>
+            <span>{COPY.appName}</span>
+          </Link>
 
-      {/* Mobile Drawer (< 900px) */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-40 flex min-[900px]:hidden">
-          <div className="relative z-50">{sidebarContent}</div>
-          <button
-            type="button"
-            aria-label="Close navigation"
-            onClick={() => setDrawerOpen(false)}
-            className="flex-1 bg-black/60"
-          />
-        </div>
-      )}
+          <nav className="hidden md:flex items-center gap-6 text-sm text-[#475569]">
+            <a href="#features" className="hover:text-[#0F172A]">Features</a>
+            <a href="#workflow" className="hover:text-[#0F172A]">Workflows</a>
+            <Link href="/dashboard" className="hover:text-[#0F172A]">Dashboard</Link>
+          </nav>
 
-      {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar 48px */}
-        <header className="h-12 shrink-0 border-b border-[var(--border-subtle)] px-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              aria-label="Open navigation"
-              onClick={() => setDrawerOpen((v) => !v)}
-              className="min-[900px]:hidden p-1.5 rounded-[6px] text-[var(--muted)] hover:bg-[var(--active-nav)] hover:text-[var(--text)]"
+          <div className="flex items-center gap-3">
+            <Link
+              href="/login"
+              className="px-4 py-2 rounded-xl border border-[#CBD5E1] bg-white text-sm font-medium text-[#0F172A] hover:bg-slate-50 transition"
             >
-              {drawerOpen ? (
-                <X size={16} strokeWidth={1.6} />
-              ) : (
-                <Menu size={16} strokeWidth={1.6} />
-              )}
-            </button>
-            <div className="text-[13px] truncate">
-              <span className="text-[var(--muted)]">{breadcrumbWs}</span>
-              <span className="text-[var(--muted)] mx-1.5">/</span>
-              <span className="font-medium text-[var(--text)]">
-                {activeNavLabel}
-              </span>
-            </div>
+              Sign In
+            </Link>
+            <Link
+              href="/signup"
+              className="px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-medium transition shadow-sm"
+            >
+              Start Free
+            </Link>
           </div>
+        </div>
+      </header>
 
-          {/* API Health Status */}
-          <div className="flex items-center gap-2">
-            {apiStatus === "connected" && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--success)]" />
-                {COPY.apiStatus.connected}
-              </span>
-            )}
-            {apiStatus === "checking" && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--muted)] animate-pulse" />
-                {COPY.apiStatus.checking}
-              </span>
-            )}
-            {apiStatus === "offline" && (
-              <div className="flex items-center gap-2">
-                <span
-                  title={healthUrl}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]"
-                >
-                  <span className="w-2 h-2 rounded-full bg-red-500" />
-                  {COPY.apiStatus.offline}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    retryHealth();
-                    loadWorkspaces();
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--text)] hover:bg-[var(--active-nav)]"
-                >
-                  <RefreshCw size={12} strokeWidth={1.6} />
-                  {COPY.retry}
-                </button>
-              </div>
-            )}
+      {/* Hero Section */}
+      <section className="max-w-7xl mx-auto px-6 pt-16 pb-14 text-center">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-medium mb-6">
+          <CheckCircle2 size={14} />
+          1 Source → 6 Platforms Auto-Published
+        </span>
+        <h1 className="text-4xl md:text-5xl font-semibold tracking-tight text-[#0F172A] max-w-3xl mx-auto leading-tight">
+          1 Video. Every Platform. Zero Manual Work.
+        </h1>
+        <p className="text-base text-[#475569] max-w-2xl mx-auto mt-4">
+          {COPY.appName} unifies multi-account social publishing, Repurpose.io-style workflows, unified inbox, SEO/GEO, and AI outreach in one workspace.
+        </p>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
+          <Link
+            href="/signup"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-sm font-medium shadow-sm transition"
+          >
+            Start Free
+            <ArrowRight size={16} />
+          </Link>
+          <Link
+            href="/dashboard"
+            className="px-6 py-3 rounded-xl border border-[#CBD5E1] bg-white text-sm font-medium text-[#0F172A] hover:bg-slate-50 transition"
+          >
+            Open Dashboard
+          </Link>
+        </div>
+
+        {/* Visual Flow Card */}
+        <div
+          id="workflow"
+          className="mt-12 p-6 rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_4px_20px_rgba(15,23,42,0.04)] max-w-4xl mx-auto"
+        >
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#4F46E5] mb-3">
+            Auto-Distribution & Workflow Hub
           </div>
-        </header>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs font-medium">
+            <span className="px-3 py-1.5 rounded-full bg-[#FF0000]/10 text-[#FF0000] border border-[#FF0000]/20">
+              YouTube Source
+            </span>
+            <span className="text-[#94A3B8]">→</span>
+            <span className="px-3 py-1.5 rounded-full bg-[#E1306C]/10 text-[#E1306C] border border-[#E1306C]/20">
+              Instagram Reels
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-cyan-500/10 text-cyan-700 border border-cyan-500/20">
+              TikTok
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-[#0A66C2]/10 text-[#0A66C2] border border-[#0A66C2]/20">
+              LinkedIn
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-[#1877F2]/10 text-[#1877F2] border border-[#1877F2]/20">
+              Facebook Reels
+            </span>
+          </div>
+        </div>
+      </section>
 
-        {/* Scrollable Content */}
-        <main className="flex-1 overflow-y-auto relative z-10">
-          <div className="w-full max-w-[1600px] mx-auto px-8 py-6">
-            {/* Offline Banner */}
-            {apiStatus === "offline" && (
-              <div className="mb-6 p-3 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[var(--muted)]">
-                  {COPY.apiStatus.offline} ({healthUrl})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    retryHealth();
-                    loadWorkspaces();
-                  }}
-                  className="px-2.5 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--active-nav)]"
-                >
-                  {COPY.retry}
-                </button>
-              </div>
-            )}
-
-            {/* WORKSPACE HOME */}
-            {activeNav === "workspace" && (
-              <div className="space-y-6">
-                {/* Hero Header + Raycast-style Command Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h1 className="text-2xl font-semibold tracking-tight text-white">
-                      Command Center
-                    </h1>
-                    <p className="text-[13px] text-[var(--muted)] mt-0.5">
-                      {COPY.workspaceHome.description}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      className="h-9 px-3.5 rounded-xl border border-white/10 bg-[#12121A] text-xs text-[var(--muted)] hover:text-white flex items-center gap-3 transition"
-                    >
-                      <Search size={14} strokeWidth={1.6} />
-                      <span>Ask AI or press Ctrl+K</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveNav("social")}
-                      className="h-9 px-3.5 rounded-xl border border-white/10 bg-[#12121A] text-[13px] font-medium text-white hover:bg-white/5 transition"
-                    >
-                      + Connect Account
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowWsMenu(true)}
-                      className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-[13px] font-medium text-white shadow-lg shadow-indigo-500/20 hover:opacity-95 transition"
-                    >
-                      + New Campaign
-                    </button>
-                  </div>
-                </div>
-
-                {/* 4-Column KPI Metric Cards with Mini-Sparklines */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  {[
-                    { label: "Connected Accounts", value: accounts.length, tag: "Social", color: "#6366F1", pts: "0,24 20,18 40,20 60,10 80,14 100,4" },
-                    { label: "Scheduled Posts", value: repurposeList.length, tag: "Queue", color: "#8B5CF6", pts: "0,20 20,22 40,14 60,16 80,8 100,6" },
-                    { label: "Active AI Agents", value: automations.filter((a) => a.is_active).length, tag: "Live", color: "#10B981", pts: "0,22 20,16 40,18 60,12 80,6 100,4" },
-                    { label: "Leads Reached", value: leads.length, tag: "Outreach", color: "#38BDF8", pts: "0,26 20,20 40,15 60,17 80,9 100,5" },
-                  ].map((kpi) => (
-                    <div
-                      key={kpi.label}
-                      className="p-5 rounded-2xl border border-white/[0.08] bg-[#12121A] shadow-xl shadow-black/20 flex items-end justify-between gap-3"
-                    >
-                      <div>
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/5 text-[var(--muted)]">
-                          {kpi.tag}
-                        </span>
-                        <div className="text-xs text-[var(--muted)] mt-2.5">{kpi.label}</div>
-                        <div className="text-2xl font-semibold text-white mt-0.5">{kpi.value}</div>
-                      </div>
-                      <svg width="88" height="28" viewBox="0 0 100 28" fill="none" aria-hidden="true">
-                        <polyline
-                          points={kpi.pts}
-                          stroke={kpi.color}
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Main Split Section: 60% Left | 40% Right */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-7 space-y-6">
-                    {/* Interactive Onboarding Checklist with Progress Bar */}
-                    <section className="rounded-2xl border border-white/[0.08] bg-[#12121A] shadow-xl shadow-black/20 overflow-hidden">
-                      <div className="p-5 border-b border-white/[0.06] space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h2 className="text-sm font-semibold text-white">
-                            {COPY.workspaceHome.setupTitle}
-                          </h2>
-                          <span className="text-xs text-[var(--muted)]">
-                            {completedCount} {COPY.workspaceHome.setupCompleteSuffix}
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] transition-all"
-                            style={{ width: `${(completedCount / 5) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                      <div className="divide-y divide-white/[0.05]">
-                        {setupSteps.map((step, idx) => (
-                          <div
-                            key={step.title}
-                            className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition"
-                          >
-                            <div className="flex items-start gap-3 min-w-0">
-                              <span
-                                className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-medium shrink-0 mt-0.5 border ${
-                                  step.done
-                                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
-                                    : "border-white/10 text-[var(--muted)]"
-                                }`}
-                              >
-                                {step.done ? <Check size={12} strokeWidth={2} /> : idx + 1}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="text-[13px] font-medium text-white">
-                                  {step.title}
-                                </div>
-                                <div className="text-xs text-[var(--muted)]">
-                                  {step.description}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2.5 shrink-0">
-                              {!step.done && (
-                                <button
-                                  type="button"
-                                  onClick={step.onAction}
-                                  className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-white hover:bg-white/10 transition"
-                                >
-                                  {step.action}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-
-                    {/* Visual Weekly Content & Automation Timeline */}
-                    <section className="rounded-2xl border border-white/[0.08] bg-[#12121A] p-5 shadow-xl shadow-black/20">
-                      <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-sm font-semibold text-white">
-                          {COPY.workspaceHome.thisWeekTitle}
-                        </h2>
-                        <button
-                          type="button"
-                          onClick={() => setActiveNav("social")}
-                          className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-white hover:bg-white/10 transition"
-                        >
-                          {COPY.schedulePost}
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-7 gap-2 mb-3">
-                        {WEEK_DAYS.map((day, idx) => (
-                          <div
-                            key={day}
-                            className={`p-2.5 rounded-xl border text-center text-xs ${
-                              idx === todayIndex
-                                ? "font-semibold text-white border-indigo-500/40 bg-indigo-500/10"
-                                : "text-[var(--muted)] border-white/[0.06] bg-white/[0.02]"
-                            }`}
-                          >
-                            {day}
-                          </div>
-                        ))}
-                      </div>
-                      <p className="text-xs text-[var(--muted)]">
-                        {COPY.workspaceHome.noPostsScheduled}
-                      </p>
-                    </section>
-                  </div>
-
-                  {/* Right Column (40%): Live AI Agent Monitor + Activity Feed */}
-                  <div className="lg:col-span-5 space-y-6">
-                    <section className="rounded-2xl border border-white/[0.08] bg-[#12121A] p-5 shadow-xl shadow-black/20 space-y-3">
-                      <h2 className="text-sm font-semibold text-white">
-                        Live AI Agent Monitor
-                      </h2>
-                      {[
-                        { name: "Desktop Agent", role: "Windows Screen & Voice", active: true },
-                        { name: "Social Bot", role: "Auto-Reply & Repurpose", active: automations.some((a) => a.is_active) },
-                        { name: "Outreach Bot", role: "Lead Verification & Email", active: leads.length > 0 },
-                      ].map((bot) => (
-                        <div
-                          key={bot.name}
-                          className="flex items-center justify-between p-3 rounded-xl border border-white/[0.06] bg-white/[0.02]"
-                        >
-                          <div>
-                            <div className="text-[13px] font-medium text-white">{bot.name}</div>
-                            <div className="text-xs text-[var(--muted)]">{bot.role}</div>
-                          </div>
-                          <span className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
-                            <span
-                              className={`w-2 h-2 rounded-full ${
-                                bot.active
-                                  ? "bg-emerald-400 shadow-[0_0_8px_#10B981]"
-                                  : "bg-zinc-600"
-                              }`}
-                            />
-                            {bot.active ? "Active" : "Standby"}
-                          </span>
-                        </div>
-                      ))}
-                    </section>
-
-                    <aside className="rounded-2xl border border-white/[0.08] bg-[#12121A] p-5 shadow-xl shadow-black/20">
-                      <h2 className="text-sm font-semibold text-white mb-2">
-                        {COPY.workspaceHome.activityTitle}
-                      </h2>
-                      <p className="text-xs text-[var(--muted)]">
-                        {COPY.workspaceHome.noActivity}
-                      </p>
-                    </aside>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* CONNECTIONS */}
-            {activeNav === "connections" && (
-              <ConnectionsView
-                connections={connections}
-                onConnectYouTube={async () => {
-                  if (!activeWs) return;
-                  const res = await fetch(
-                    `${apiBase}/connections/youtube/start?workspace_id=${activeWs.id}`,
-                    { method: "POST" }
-                  );
-                  if (res.ok) {
-                    const data = await res.json();
-                    window.location.href = data.auth_url;
-                  }
-                }}
-                onDisconnect={async (accountId) => {
-                  await fetch(`${apiBase}/connections/${accountId}/disconnect`, {
-                    method: "POST",
-                  });
-                  if (activeWs) {
-                    const connRes = await fetch(
-                      `${apiBase}/workspaces/${activeWs.id}/connections`
-                    );
-                    if (connRes.ok) setConnections(await connRes.json());
-                  }
-                }}
-              />
-            )}
-
-            {/* SOCIAL HUB */}
-            {activeNav === "social" && (
-              <div className="space-y-6">
-                <form
-                  onSubmit={handleAddAccount}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.socialHub.formTitle}
-                  </h2>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-4 gap-2.5">
-                    <select
-                      value={platform}
-                      onChange={(e) => setPlatform(e.target.value as Platform)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      {PLATFORMS.map((p) => (
-                        <option key={p.value} value={p.value}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      placeholder={COPY.socialHub.namePlaceholder}
-                      value={accountName}
-                      onChange={(e) => setAccountName(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <input
-                      type="text"
-                      placeholder={COPY.socialHub.handlePlaceholder}
-                      value={handle}
-                      onChange={(e) => setHandle(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      disabled={saving || apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      {saving
-                        ? COPY.socialHub.addingButton
-                        : COPY.socialHub.addButton}
-                    </button>
-                  </div>
-                </form>
-
-                {accounts.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    <div className="font-medium text-[var(--text)] mb-1">
-                      {COPY.socialHub.emptyTitle}
-                    </div>
-                    {COPY.socialHub.emptyAction}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {accounts.map((acc) => (
-                      <div
-                        key={acc.id}
-                        className="flex items-center justify-between p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-[13px] font-medium text-[var(--text)]">
-                            {acc.account_name}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {acc.platform.toUpperCase()} · {acc.handle}
-                          </div>
-                        </div>
-                        <span className="text-xs text-[var(--success)]">
-                          {COPY.socialHub.activeBadge}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* UNIFIED INBOX */}
-            {activeNav === "inbox" && (
-              <div className="space-y-4">
+      {/* Features Grid */}
+      <section id="features" className="max-w-7xl mx-auto px-6 py-12 flex-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {FEATURES.map((f) => {
+            const Icon = f.icon;
+            return (
+              <div
+                key={f.title}
+                className="p-6 rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_4px_20px_rgba(15,23,42,0.04)] space-y-3"
+              >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.inbox.title}
-                  </h2>
-                  <button
-                    type="button"
-                    disabled={!activeWs || apiStatus !== "connected"}
-                    onClick={async () => {
-                      if (!activeWs) return;
-                      const res = await fetch(`${apiBase}/inbox`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          id: crypto.randomUUID(),
-                          workspace_id: activeWs.id,
-                          account_id: accounts[0]?.id ?? "demo-acc",
-                          platform: accounts[0]?.platform ?? "instagram",
-                          sender: "@alex_morgan",
-                          message_type: "dm",
-                          content: "Hi! Could you share pricing and availability?",
-                          is_read: false,
-                        }),
-                      });
-                      if (res.ok) {
-                        const created: InboxMessage = await res.json();
-                        setInbox((prev) => [created, ...prev]);
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-[6px] bg-[var(--accent)] text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
-                  >
-                    {COPY.inbox.simulateButton}
-                  </button>
-                </div>
-
-                {inbox.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    {COPY.inbox.empty}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {inbox.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {m.platform.toUpperCase()} · {m.sender} ({m.message_type})
-                          </div>
-                          <div className="text-[13px] text-[var(--text)] mt-0.5">
-                            {m.content}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (m.is_read) return;
-                            const res = await fetch(`${apiBase}/inbox/${m.id}/read`, {
-                              method: "PATCH",
-                            });
-                            if (res.ok) {
-                              setInbox((prev) =>
-                                prev.map((i) =>
-                                  i.id === m.id ? { ...i, is_read: true } : i
-                                )
-                              );
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)]"
-                        >
-                          {m.is_read ? COPY.inbox.read : COPY.inbox.markRead}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* AUTOMATIONS */}
-            {activeNav === "workflows" && (
-              <div className="space-y-6">
-                {/* AI Model & API Key Form */}
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!activeWs) return;
-                    const res = await fetch(`${apiBase}/ai-settings`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        workspace_id: activeWs.id,
-                        provider: aiProvider,
-                        model: aiModel.trim() || "gemini-2.5-flash",
-                        api_key: aiKey.trim() || null,
-                      }),
-                    });
-                    if (res.ok) {
-                      setAiConfigured(true);
-                      setAiKey("");
-                    }
-                  }}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                      AI Model & API Key
-                    </h2>
-                    {aiConfigured && (
-                      <span className="text-xs text-[var(--success)]">
-                        Configured
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-4 gap-2.5">
-                    <select
-                      value={aiProvider}
-                      onChange={(e) => setAiProvider(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="gemini">Google Gemini</option>
-                      <option value="openai">OpenAI</option>
-                      <option value="anthropic">Anthropic Claude</option>
-                      <option value="ollama">Local Ollama</option>
-                    </select>
-                    <input
-                      type="text"
-                      placeholder="Model (e.g. gemini-2.5-flash)"
-                      value={aiModel}
-                      onChange={(e) => setAiModel(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <input
-                      type="password"
-                      placeholder="API Key (optional for Ollama)"
-                      value={aiKey}
-                      onChange={(e) => setAiKey(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      Save AI Settings
-                    </button>
-                  </div>
-                </form>
-
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!activeWs || !autoName.trim()) return;
-                    const res = await fetch(`${apiBase}/automations`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        workspace_id: activeWs.id,
-                        name: autoName.trim(),
-                        trigger: autoTrigger,
-                        action: autoAction,
-                      }),
-                    });
-                    if (res.ok) {
-                      const created: AutomationRule = await res.json();
-                      setAutomations((prev) => [...prev, created]);
-                      setAutoName("");
-                    }
-                  }}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.automations.formTitle}
-                  </h2>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-4 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder={COPY.automations.namePlaceholder}
-                      value={autoName}
-                      onChange={(e) => setAutoName(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <select
-                      value={autoTrigger}
-                      onChange={(e) => setAutoTrigger(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="new_comment">When: New comment</option>
-                      <option value="new_dm">When: New DM</option>
-                      <option value="new_lead">When: New lead</option>
-                      <option value="schedule_daily">When: Daily schedule</option>
-                    </select>
-                    <select
-                      value={autoAction}
-                      onChange={(e) => setAutoAction(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="ai_reply">Then: AI auto-reply</option>
-                      <option value="send_email">Then: Send cold email</option>
-                      <option value="publish_post">Then: Publish post</option>
-                      <option value="notify_whatsapp">Then: Notify WhatsApp</option>
-                    </select>
-                    <button
-                      type="submit"
-                      disabled={apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      {COPY.automations.createButton}
-                    </button>
-                  </div>
-                </form>
-
-                {automations.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    {COPY.automations.empty}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {automations.map((rule) => (
-                      <div
-                        key={rule.id}
-                        className="flex items-center justify-between p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-[13px] font-medium text-[var(--text)]">
-                            {rule.name}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {rule.trigger} → {rule.action}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await fetch(
-                              `${apiBase}/automations/${rule.id}/toggle`,
-                              { method: "PATCH" }
-                            );
-                            if (res.ok) {
-                              const updated: AutomationRule = await res.json();
-                              setAutomations((prev) =>
-                                prev.map((r) => (r.id === updated.id ? updated : r))
-                              );
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)]"
-                        >
-                          {rule.is_active
-                            ? COPY.automations.active
-                            : COPY.automations.paused}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* SEO / GEO */}
-            {activeNav === "seo" && (
-              <div className="space-y-6">
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!activeWs || !seoDomain.trim() || !seoKeyword.trim()) return;
-                    const res = await fetch(`${apiBase}/seo`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        workspace_id: activeWs.id,
-                        domain: seoDomain.trim(),
-                        target_keyword: seoKeyword.trim(),
-                      }),
-                    });
-                    if (res.ok) {
-                      const created: SeoAudit = await res.json();
-                      setSeoAudits((prev) => [...prev, created]);
-                      setSeoDomain("");
-                      setSeoKeyword("");
-                    }
-                  }}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.seo.formTitle}
-                  </h2>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-3 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder={COPY.seo.domainPlaceholder}
-                      value={seoDomain}
-                      onChange={(e) => setSeoDomain(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <input
-                      type="text"
-                      placeholder={COPY.seo.keywordPlaceholder}
-                      value={seoKeyword}
-                      onChange={(e) => setSeoKeyword(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      disabled={apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      {COPY.seo.runButton}
-                    </button>
-                  </div>
-                </form>
-
-                {seoAudits.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    {COPY.seo.empty}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {seoAudits.map((s) => (
-                      <div
-                        key={s.id}
-                        className="flex items-center justify-between p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-[13px] font-medium text-[var(--text)]">
-                            {s.domain}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {s.target_keyword}
-                          </div>
-                        </div>
-                        <span className="text-xs text-[var(--text)]">
-                          GEO Score: {s.geo_score}/100
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* SALES & OUTREACH */}
-            {activeNav === "sales" && (
-              <div className="space-y-6">
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!activeWs || !leadCompany.trim() || !leadEmail.trim()) return;
-                    const res = await fetch(`${apiBase}/leads`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        workspace_id: activeWs.id,
-                        company: leadCompany.trim(),
-                        contact_email: leadEmail.trim(),
-                        channel: "email",
-                      }),
-                    });
-                    if (res.ok) {
-                      const created: Lead = await res.json();
-                      setLeads((prev) => [...prev, created]);
-                      setLeadCompany("");
-                      setLeadEmail("");
-                    }
-                  }}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.sales.formTitle}
-                  </h2>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-3 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder={COPY.sales.companyPlaceholder}
-                      value={leadCompany}
-                      onChange={(e) => setLeadCompany(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <input
-                      type="email"
-                      placeholder={COPY.sales.emailPlaceholder}
-                      value={leadEmail}
-                      onChange={(e) => setLeadEmail(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      disabled={apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      {COPY.sales.addButton}
-                    </button>
-                  </div>
-                </form>
-
-                {leads.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    {COPY.sales.empty}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {leads.map((l) => (
-                      <div
-                        key={l.id}
-                        className="flex items-center justify-between p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-[13px] font-medium text-[var(--text)]">
-                            {l.company}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {l.contact_email}
-                          </div>
-                        </div>
-                        <span className="text-xs text-[var(--success)]">
-                          {l.verified ? "Verified" : "Pending"} · {l.stage}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* ANALYTICS & COMPETITORS */}
-            {activeNav === "analytics" && (
-              <div className="space-y-6">
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!activeWs || !compDomain.trim()) return;
-                    const res = await fetch(`${apiBase}/analytics/competitors`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        workspace_id: activeWs.id,
-                        domain: compDomain.trim(),
-                        ad_platforms: compPlatforms.trim() || "Meta, Google",
-                        tracked_tags: compTags.trim(),
-                      }),
-                    });
-                    if (res.ok) {
-                      const created: CompetitorTrack = await res.json();
-                      setCompetitors((prev) => [...prev, created]);
-                      setCompDomain("");
-                      setCompTags("");
-                    }
-                  }}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.analytics.formTitle}
-                  </h2>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-4 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder={COPY.analytics.domainPlaceholder}
-                      value={compDomain}
-                      onChange={(e) => setCompDomain(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <input
-                      type="text"
-                      placeholder={COPY.analytics.platformsPlaceholder}
-                      value={compPlatforms}
-                      onChange={(e) => setCompPlatforms(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                    />
-                    <input
-                      type="text"
-                      placeholder={COPY.analytics.tagsPlaceholder}
-                      value={compTags}
-                      onChange={(e) => setCompTags(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      {COPY.analytics.trackButton}
-                    </button>
-                  </div>
-                </form>
-
-                {competitors.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    {COPY.analytics.empty}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {competitors.map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-[13px] font-medium text-[var(--text)]">
-                            {c.domain}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            Ads: {c.ad_platforms}
-                            {c.tracked_tags ? ` · Tags: ${c.tracked_tags}` : ""}
-                          </div>
-                        </div>
-                        <div className="text-xs text-[var(--text)]">
-                          {c.active_ads_count} active ads · {c.estimated_monthly_traffic} visits/mo
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* REPURPOSE WORKFLOWS */}
-            {activeNav === "repurpose" && (
-              <div className="space-y-6">
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!activeWs || !repName.trim()) return;
-                    const res = await fetch(`${apiBase}/repurpose`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        workspace_id: activeWs.id,
-                        name: repName.trim(),
-                        source_platform: repSource,
-                        source_content_type: "Reels / Shorts",
-                        destination_platform: repDest,
-                        publish_mode: repMode,
-                        remove_watermark: repNoWatermark,
-                        burn_captions: repCaptions,
-                      }),
-                    });
-                    if (res.ok) {
-                      const created: RepurposeWorkflow = await res.json();
-                      setRepurposeList((prev) => [...prev, created]);
-                      setRepName("");
-                    }
-                  }}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.repurpose.formTitle}
-                  </h2>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-4 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder={COPY.repurpose.namePlaceholder}
-                      value={repName}
-                      onChange={(e) => setRepName(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <select
-                      value={repSource}
-                      onChange={(e) => setRepSource(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="instagram">Source: Instagram</option>
-                      <option value="tiktok">Source: TikTok</option>
-                      <option value="youtube">Source: YouTube</option>
-                      <option value="facebook">Source: Facebook</option>
-                      <option value="drive">Source: Google Drive</option>
-                    </select>
-                    <select
-                      value={repDest}
-                      onChange={(e) => setRepDest(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="youtube">Dest: YouTube Shorts</option>
-                      <option value="instagram">Dest: Instagram Reels</option>
-                      <option value="facebook">Dest: Facebook Reels</option>
-                      <option value="linkedin">Dest: LinkedIn</option>
-                      <option value="tiktok">Dest: TikTok</option>
-                    </select>
-                    <select
-                      value={repMode}
-                      onChange={(e) => setRepMode(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="auto">Mode: Auto-publish</option>
-                      <option value="scheduled">Mode: Scheduled</option>
-                    </select>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex items-center gap-4 text-xs text-[var(--muted)]">
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={repNoWatermark}
-                          onChange={(e) => setRepNoWatermark(e.target.checked)}
-                          className="accent-[var(--accent)]"
-                        />
-                        {COPY.repurpose.removeWatermark}
-                      </label>
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={repCaptions}
-                          onChange={(e) => setRepCaptions(e.target.checked)}
-                          className="accent-[var(--accent)]"
-                        />
-                        {COPY.repurpose.burnCaptions}
-                      </label>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      {COPY.repurpose.createButton}
-                    </button>
-                  </div>
-                </form>
-
-                {repurposeList.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    {COPY.repurpose.empty}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {repurposeList.map((wf) => (
-                      <div
-                        key={wf.id}
-                        className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-[13px] font-medium text-[var(--text)]">
-                            {wf.name}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {wf.source_platform.toUpperCase()} →{" "}
-                            {wf.destination_platform.toUpperCase()} ·{" "}
-                            {wf.publish_mode}
-                            {wf.remove_watermark ? " · No watermark" : ""}
-                            {wf.burn_captions ? " · Captions" : ""}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await fetch(
-                              `${apiBase}/repurpose/${wf.id}/toggle`,
-                              { method: "PATCH" }
-                            );
-                            if (res.ok) {
-                              const updated: RepurposeWorkflow = await res.json();
-                              setRepurposeList((prev) =>
-                                prev.map((r) =>
-                                  r.id === updated.id ? updated : r
-                                )
-                              );
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)]"
-                        >
-                          {wf.is_active
-                            ? COPY.repurpose.active
-                            : COPY.repurpose.paused}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* AUDIT LOG (OWNER) */}
-            {activeNav === "auditLog" && (
-              <div className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-2">
-                <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                  {COPY.auditLog.title}
-                </h2>
-                <p className="text-xs text-[var(--muted)]">
-                  {COPY.auditLog.empty}
-                </p>
-              </div>
-            )}
-
-            {/* JOBS (OWNER) */}
-            {activeNav === "jobs" && (
-              <div className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-2">
-                <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                  {COPY.jobs.title}
-                </h2>
-                <p className="text-xs text-[var(--muted)]">
-                  {COPY.jobs.empty}
-                </p>
-              </div>
-            )}
-
-            {/* DESKTOP AGENT */}
-            {activeNav === "agent" && (
-              <div className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-2">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.agent.title}
-                  </h2>
-                  <span className="text-xs text-[var(--muted)]">
-                    {COPY.agent.status}
+                  <span className="w-9 h-9 rounded-xl bg-indigo-50 text-[#4F46E5] flex items-center justify-center">
+                    <Icon size={18} strokeWidth={1.8} />
+                  </span>
+                  <span className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full ${f.badgeCls}`}>
+                    {f.badge}
                   </span>
                 </div>
-                <p className="text-xs text-[var(--muted)]">
-                  {COPY.agent.description}
-                </p>
+                <h3 className="text-base font-semibold text-[#0F172A]">{f.title}</h3>
+                <p className="text-sm text-[#475569]">{f.desc}</p>
               </div>
-            )}
+            );
+          })}
+        </div>
+      </section>
 
-            <footer className="mt-12 pt-4 border-t border-white/[0.06] flex flex-wrap gap-4 text-xs text-[var(--muted)]">
-              <a href="/privacy" className="hover:text-white">Privacy Policy</a>
-              <a href="/terms" className="hover:text-white">Terms of Service</a>
-              <a href="/data-deletion" className="hover:text-white">Data Deletion</a>
-            </footer>
+      {/* Footer */}
+      <footer className="border-t border-[#E2E8F0] bg-white py-6 px-6">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#475569]">
+          <span>{COPY.appName}</span>
+          <div className="flex gap-5">
+            <Link href="/privacy" className="hover:text-[#0F172A]">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-[#0F172A]">Terms of Service</Link>
+            <Link href="/data-deletion" className="hover:text-[#0F172A]">Data Deletion</Link>
           </div>
-        </main>
-      </div>
+        </div>
+      </footer>
     </div>
   );
 }
