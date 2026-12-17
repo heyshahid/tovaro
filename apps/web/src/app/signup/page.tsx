@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { COPY } from "@/lib/copy";
+import { KlyntLogo } from "@/components/KlyntLogo";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
@@ -44,8 +45,8 @@ export default function SignupPage() {
     <main className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex items-center justify-center p-6">
       <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl p-8 shadow-[0_4px_20px_rgba(15,23,42,0.04)] space-y-6">
         <div>
-          <Link href="/" className="text-sm font-semibold text-[#4F46E5]">
-            {COPY.appName}
+          <Link href="/">
+            <KlyntLogo />
           </Link>
           <h1 className="text-2xl font-semibold mt-2">Create your account</h1>
           <p className="text-xs text-[#475569] mt-1">

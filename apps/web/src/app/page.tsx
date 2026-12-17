@@ -15,6 +15,7 @@ import {
   Monitor,
 } from "lucide-react";
 import { COPY } from "@/lib/copy";
+import { KlyntLogo } from "@/components/KlyntLogo";
 
 const WHO_ITS_FOR = [
   {
@@ -124,11 +125,8 @@ export default function LandingPage() {
       {/* Sticky Top Navbar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E2E8F0]">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 font-semibold text-base">
-            <span className="w-7 h-7 rounded-lg bg-[#4F46E5] text-white flex items-center justify-center text-xs font-bold">
-              K
-            </span>
-            <span>{COPY.appName}</span>
+          <Link href="/">
+            <KlyntLogo />
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-sm text-[#475569]">
@@ -159,14 +157,21 @@ export default function LandingPage() {
       {/* Hero Section */}
       <section className="bg-white border-b border-[#E2E8F0]">
         <div className="max-w-7xl mx-auto px-6 pt-16 pb-16 text-center">
-          <span className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 text-[#4F46E5] border border-indigo-200 text-xs font-medium mb-6">
-            Open-Source + Cloud Automation Hub
-          </span>
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
+            {["Multi-Platform Publishing", "Unified Client Inbox", "Automated Workflows"].map((pillar) => (
+              <span
+                key={pillar}
+                className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 text-[#4F46E5] border border-indigo-200 text-xs font-medium"
+              >
+                {pillar}
+              </span>
+            ))}
+          </div>
           <h1 className="text-4xl md:text-5xl font-semibold tracking-tight text-[#0F172A] max-w-4xl mx-auto leading-tight">
-            Post, Outreach, and Automate Everywhere. All From One Command Center.
+            One calm workspace for your socials, inbox, and growth.
           </h1>
           <p className="text-base text-[#475569] max-w-2xl mx-auto mt-4">
-            Combine multi-platform social scheduling, unified inbox, SEO/GEO, cold outreach, and a Windows voice/screen assistant in one calm workspace.
+            Publish content across every channel, reply to every message in one unified inbox, and automate repetitive desktop workflows.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
