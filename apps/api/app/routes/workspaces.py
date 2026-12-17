@@ -9,7 +9,7 @@ from app.models import (
     SocialAccountCreate,
     InboxMessage,
 )
-from app.routes.auth import get_current_user_id, log_audit, require_workspace_role
+from app.routes.auth import get_current_user_id, log_audit, require_verified_user, require_workspace_role
 from app.security import encrypt_secret
 from app.jobs import JOB_HISTORY, list_scheduled_jobs
 
@@ -107,6 +107,7 @@ def list_social_accounts(workspace_id: str, acc_session: str | None = Cookie(def
 def connect_social_account(payload: SocialAccountCreate, acc_session: str | None = Cookie(default=None)):
     uid = get_current_user_id(acc_session)
     require_workspace_role(payload.workspace_id, uid, WRITE_ROLES)
+    require_verified_user(uid)
     now = datetime.now(timezone.utc)
     acc = SocialAccount(
         id=str(uuid4()),

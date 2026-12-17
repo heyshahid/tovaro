@@ -20,6 +20,8 @@ import {
   RefreshCw,
   BarChart3,
   Repeat,
+  Shield,
+  Activity,
 } from "lucide-react";
 import { COPY } from "@/lib/copy";
 import { useApiHealth } from "@/hooks/useApiHealth";
@@ -33,6 +35,8 @@ type NavId =
   | "sales"
   | "analytics"
   | "repurpose"
+  | "auditLog"
+  | "jobs"
   | "agent";
 
 type Platform =
@@ -123,6 +127,8 @@ const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType }[] = [
   { id: "sales", label: COPY.nav.sales, icon: Send },
   { id: "analytics", label: COPY.nav.analytics, icon: BarChart3 },
   { id: "repurpose", label: COPY.nav.repurpose, icon: Repeat },
+  { id: "auditLog", label: COPY.nav.auditLog, icon: Shield },
+  { id: "jobs", label: COPY.nav.jobs, icon: Activity },
   { id: "agent", label: COPY.nav.agent, icon: Monitor },
 ];
 
@@ -1594,6 +1600,30 @@ export default function Home() {
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* AUDIT LOG (OWNER) */}
+            {activeNav === "auditLog" && (
+              <div className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-2">
+                <h2 className="text-[13px] font-semibold text-[var(--text)]">
+                  {COPY.auditLog.title}
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  {COPY.auditLog.empty}
+                </p>
+              </div>
+            )}
+
+            {/* JOBS (OWNER) */}
+            {activeNav === "jobs" && (
+              <div className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-2">
+                <h2 className="text-[13px] font-semibold text-[var(--text)]">
+                  {COPY.jobs.title}
+                </h2>
+                <p className="text-xs text-[var(--muted)]">
+                  {COPY.jobs.empty}
+                </p>
               </div>
             )}
 

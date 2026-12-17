@@ -25,6 +25,8 @@ export const COPY = {
     sales: "Sales & Outreach",
     analytics: "Analytics",
     repurpose: "Repurpose",
+    auditLog: "Audit Log",
+    jobs: "Jobs",
     agent: "Desktop Agent",
     calendar: "Content Calendar",
     board: "Campaign Board",
@@ -146,5 +148,13 @@ export const COPY = {
     status: "Starter ready",
     description:
       "Run locally with python apps/desktop-agent/agent.py. Safety confirmations are enforced for delete, pay, purchase, send_email, and publish.",
+  },
+  auditLog: {
+    title: "Owner Audit Log",
+    empty: "No audit events recorded yet.",
+  },
+  jobs: {
+    title: "Background Jobs",
+    empty: "No scheduled or recent jobs yet.",
   },
 } as const;

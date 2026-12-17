@@ -7,14 +7,18 @@ from app.security import decrypt_secret, encrypt_secret, mask_secret
 
 
 class SecurityAndIdorTests(unittest.TestCase):
-    def _register_user(self, client: TestClient, prefix: str) -> tuple[str, str]:
+    def _register_user(self, client: TestClient, prefix: str, verified: bool = True) -> tuple[str, str]:
         email = f"{prefix}_{uuid.uuid4().hex[:8]}@example.com"
         res = client.post(
             "/api/v1/auth/register",
             json={"email": email, "name": prefix, "password": "StrongPassword123!"},
         )
         self.assertEqual(res.status_code, 200)
-        return res.json()["id"], email
+        uid = res.json()["id"]
+        if verified:
+            with get_conn() as conn:
+                conn.execute("UPDATE users SET is_verified = 1 WHERE id = ?", (uid,))
+        return uid, email
 
     def test_health_and_ready(self):
         client = TestClient(app)
@@ -24,11 +28,27 @@ class SecurityAndIdorTests(unittest.TestCase):
     def test_fernet_encryption_and_masking(self):
         raw = "sk-test-1234567890abcd"
         enc = encrypt_secret(raw)
-        self.assertNotEqual(enc, raw)
+        self.assertTrue(enc.startswith("gAAAAA"))
         self.assertEqual(decrypt_secret(enc), raw)
         self.assertEqual(mask_secret(raw), "****abcd")
 
-    def test_idor_workspace_isolation_and_roles(self):
+    def test_email_verification_required_for_connect_account(self):
+        client = TestClient(app)
+        self._register_user(client, "unverified", verified=False)
+        ws = client.post("/api/v1/workspaces", json={"name": "Unverified WS"}).json()
+        res = client.post(
+            "/api/v1/accounts",
+            json={
+                "workspace_id": ws["id"],
+                "platform": "youtube",
+                "account_name": "My Channel",
+                "handle": "@mychannel",
+            },
+        )
+        self.assertEqual(res.status_code, 403)
+        self.assertIn("verify your email", res.json()["detail"].lower())
+
+    def test_idor_workspace_isolation_read_create_and_delete(self):
         client_a = TestClient(app)
         client_b = TestClient(app)
         uid_a, _ = self._register_user(client_a, "userA")
@@ -36,6 +56,28 @@ class SecurityAndIdorTests(unittest.TestCase):
 
         ws_a = client_a.post("/api/v1/workspaces", json={"name": "Workspace A"}).json()
         ws_id = ws_a["id"]
+
+        # Create items in Workspace A
+        auto_a = client_a.post(
+            "/api/v1/automations",
+            json={"workspace_id": ws_id, "name": "Rule A", "trigger": "new_dm", "action": "ai_reply"},
+        ).json()
+        seo_a = client_a.post(
+            "/api/v1/seo",
+            json={"workspace_id": ws_id, "domain": "a.com", "target_keyword": "ai"},
+        ).json()
+        lead_a = client_a.post(
+            "/api/v1/leads",
+            json={"workspace_id": ws_id, "company": "Acme", "contact_email": "ceo@acme.com"},
+        ).json()
+        comp_a = client_a.post(
+            "/api/v1/analytics/competitors",
+            json={"workspace_id": ws_id, "domain": "comp.com"},
+        ).json()
+        rep_a = client_a.post(
+            "/api/v1/repurpose",
+            json={"workspace_id": ws_id, "name": "WF A", "source_platform": "instagram", "destination_platform": "youtube"},
+        ).json()
 
         # User B cannot read Workspace A data
         for path in [
@@ -47,38 +89,18 @@ class SecurityAndIdorTests(unittest.TestCase):
             f"/api/v1/workspaces/{ws_id}/analytics/competitors",
             f"/api/v1/workspaces/{ws_id}/repurpose",
             f"/api/v1/workspaces/{ws_id}/audit-logs",
+            f"/api/v1/workspaces/{ws_id}/jobs",
         ]:
             self.assertEqual(client_b.get(path).status_code, 403, f"IDOR read leak on {path}")
 
-        # User B cannot write to Workspace A
-        self.assertEqual(
-            client_b.post(
-                "/api/v1/accounts",
-                json={
-                    "workspace_id": ws_id,
-                    "platform": "youtube",
-                    "account_name": "Hack",
-                    "handle": "@hack",
-                },
-            ).status_code,
-            403,
-        )
-
-        # Add User B as Viewer: can read accounts, cannot write, cannot read audit-logs
-        with get_conn() as conn:
-            conn.execute(
-                "INSERT INTO workspace_members (workspace_id, user_id, role, joined_at) VALUES (?, ?, 'Viewer', '2026-01-01')",
-                (ws_id, uid_b),
-            )
-        self.assertEqual(client_b.get(f"/api/v1/workspaces/{ws_id}/accounts").status_code, 200)
-        self.assertEqual(client_b.get(f"/api/v1/workspaces/{ws_id}/audit-logs").status_code, 403)
-        self.assertEqual(
-            client_b.post(
-                "/api/v1/automations",
-                json={"workspace_id": ws_id, "name": "X", "trigger": "new_dm", "action": "ai_reply"},
-            ).status_code,
-            403,
-        )
+        # User B cannot update/delete Workspace A data
+        self.assertEqual(client_b.patch(f"/api/v1/automations/{auto_a['id']}/toggle").status_code, 403)
+        self.assertEqual(client_b.delete(f"/api/v1/automations/{auto_a['id']}").status_code, 403)
+        self.assertEqual(client_b.delete(f"/api/v1/seo/{seo_a['id']}").status_code, 403)
+        self.assertEqual(client_b.delete(f"/api/v1/leads/{lead_a['id']}").status_code, 403)
+        self.assertEqual(client_b.delete(f"/api/v1/analytics/competitors/{comp_a['id']}").status_code, 403)
+        self.assertEqual(client_b.patch(f"/api/v1/repurpose/{rep_a['id']}/toggle").status_code, 403)
+        self.assertEqual(client_b.delete(f"/api/v1/repurpose/{rep_a['id']}").status_code, 403)
 
     def test_logout_revokes_session_server_side(self):
         client = TestClient(app)

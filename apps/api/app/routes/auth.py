@@ -105,6 +105,18 @@ def require_workspace_role(
     return role
 
 
+def require_verified_user(user_id: str | None) -> None:
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    with get_conn() as conn:
+        row = conn.execute("SELECT is_verified FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row or not row["is_verified"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Please verify your email before connecting accounts or publishing.",
+        )
+
+
 def log_audit(workspace_id: str, user_id: str, action: str, resource: str) -> None:
     with get_conn() as conn:
         conn.execute(
