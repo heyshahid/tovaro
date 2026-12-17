@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0E0F11;
+  --sidebar: #0B0C0E;
+  --panel: #121316;
+  --border: #23252A;
+  --border-subtle: #1E2024;
+  --text: #E8EAED;
+  --muted: #9BA0AA;
+  --accent: #2F6FEB;
+  --success: #3FB68B;
+  --active-nav: #1A1C20;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
