@@ -2,9 +2,13 @@ import React from "react";
 
 export function KlyntLogo() {
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span className="inline-flex items-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="Tovaro" height={32} className="h-8 w-auto" />
+      <img
+        src="/logo.png"
+        alt="Tovaro"
+        className="h-10 w-auto object-contain"
+      />
     </span>
   );
 }
