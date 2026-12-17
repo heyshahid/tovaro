@@ -22,3 +22,5 @@ screenshots/
 *.log
 
 desktop.ini
+.vercel
+.env*

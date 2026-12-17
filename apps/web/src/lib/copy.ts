@@ -1,5 +1,5 @@
 export const COPY = {
-  appName: "Klynt",
+  appName: "Tovaro",
   noWorkspace: "No workspace",
   loading: "Loading...",
   createWorkspace: "Create workspace",
