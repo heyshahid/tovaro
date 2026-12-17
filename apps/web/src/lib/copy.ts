@@ -1,5 +1,5 @@
 export const COPY = {
-  appName: "AI Command Center",
+  appName: "Klynt",
   noWorkspace: "No workspace",
   loading: "Loading...",
   createWorkspace: "Create workspace",
@@ -71,8 +71,8 @@ export const COPY = {
         action: "Schedule post",
       },
       model: {
-        title: "Choose your AI model",
-        description: "Select OpenAI, Claude, Gemini, or local Ollama.",
+        title: "Connect your engine",
+        description: "Configure your preferred provider or local runtime.",
         action: "Configure",
       },
       teammate: {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   LayoutDashboard,
   Share2,
@@ -538,18 +539,26 @@ export default function Home() {
       </div>
 
       {/* User Row */}
-      <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center gap-2.5 px-2 py-1">
-        <span className="w-6 h-6 rounded-full bg-[var(--active-nav)] border border-[var(--border)] flex items-center justify-center text-[11px] font-medium text-[var(--text)] shrink-0">
-          {COPY.user.initials}
-        </span>
-        <div className="min-w-0">
-          <div className="text-[13px] font-medium text-[var(--text)] truncate">
-            {COPY.user.name}
-          </div>
-          <div className="text-[11px] text-[var(--muted)] truncate">
-            {COPY.user.role}
+      <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 px-2 py-1">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-6 h-6 rounded-full bg-[var(--active-nav)] border border-[var(--border)] flex items-center justify-center text-[11px] font-medium text-[var(--text)] shrink-0">
+            {COPY.user.initials}
+          </span>
+          <div className="min-w-0">
+            <div className="text-[13px] font-medium text-[var(--text)] truncate">
+              {COPY.user.name}
+            </div>
+            <div className="text-[11px] text-[var(--muted)] truncate">
+              {COPY.user.role}
+            </div>
           </div>
         </div>
+        <Link
+          href="/"
+          className="text-[11px] text-[#4F46E5] hover:underline shrink-0"
+        >
+          View Landing Page
+        </Link>
       </div>
     </div>
   );
@@ -667,7 +676,7 @@ export default function Home() {
                       className="h-9 px-3.5 rounded-xl border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)] hover:text-[var(--text)] flex items-center gap-3 transition shadow-sm"
                     >
                       <Search size={14} strokeWidth={1.6} />
-                      <span>Ask AI or press Ctrl+K</span>
+                      <span>Search anything or press Ctrl+K</span>
                     </button>
                     <button
                       type="button"
@@ -711,7 +720,7 @@ export default function Home() {
                   {[
                     { label: "Connected Accounts", value: accounts.length, tag: "Social", badgeCls: "bg-indigo-50 text-indigo-700", color: "#4F46E5", pts: "0,24 20,18 40,20 60,10 80,14 100,4" },
                     { label: "Scheduled Posts", value: repurposeList.length, tag: "Queue", badgeCls: "bg-rose-50 text-rose-700", color: "#E11D48", pts: "0,20 20,22 40,14 60,16 80,8 100,6" },
-                    { label: "Active AI Agents", value: automations.filter((a) => a.is_active).length, tag: "Live", badgeCls: "bg-emerald-50 text-emerald-700", color: "#10B981", pts: "0,22 20,16 40,18 60,12 80,6 100,4" },
+                    { label: "Active Workflows", value: automations.filter((a) => a.is_active).length, tag: "Live", badgeCls: "bg-emerald-50 text-emerald-700", color: "#10B981", pts: "0,22 20,16 40,18 60,12 80,6 100,4" },
                     { label: "Leads Reached", value: leads.length, tag: "Outreach", badgeCls: "bg-amber-50 text-amber-700", color: "#D97706", pts: "0,26 20,20 40,15 60,17 80,9 100,5" },
                   ].map((kpi) => (
                     <div
@@ -843,12 +852,12 @@ export default function Home() {
                   <div className="lg:col-span-5 space-y-6">
                     <section className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-5 shadow-[0_4px_20px_rgba(15,23,42,0.04)] space-y-3">
                       <h2 className="text-sm font-semibold text-[var(--text)]">
-                        Live AI Agent Monitor
+                        Active Workflows
                       </h2>
                       {[
-                        { name: "Desktop Agent", role: "Windows Screen & Voice", active: true },
-                        { name: "Social Bot", role: "Auto-Reply & Repurpose", active: automations.some((a) => a.is_active) },
-                        { name: "Outreach Bot", role: "Lead Verification & Email", active: leads.length > 0 },
+                        { name: "Desktop Assistant", role: "Windows Screen & Voice", active: true },
+                        { name: "Social Publisher", role: "Auto-Reply & Repurpose", active: automations.some((a) => a.is_active) },
+                        { name: "Outreach Engine", role: "Lead Verification & Email", active: leads.length > 0 },
                       ].map((bot) => (
                         <div
                           key={bot.name}
