@@ -22,6 +22,9 @@ export const metadata: Metadata = {
   },
   description:
     "One calm workspace for your socials, inbox, and growth.",
+  icons: {
+    icon: "/favicon.png",
+  },
 };
 
 export default function RootLayout({
