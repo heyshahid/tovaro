@@ -25,9 +25,11 @@ import {
 } from "lucide-react";
 import { COPY } from "@/lib/copy";
 import { useApiHealth } from "@/hooks/useApiHealth";
+import { ConnectionsView, ConnectionCard } from "@/components/ConnectionsView";
 
 type NavId =
   | "workspace"
+  | "connections"
   | "social"
   | "inbox"
   | "workflows"
@@ -120,6 +122,7 @@ interface RepurposeWorkflow {
 
 const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType }[] = [
   { id: "workspace", label: COPY.nav.workspace, icon: LayoutDashboard },
+  { id: "connections", label: "Connections", icon: Share2 },
   { id: "social", label: COPY.nav.social, icon: Share2 },
   { id: "inbox", label: COPY.nav.inbox, icon: Inbox },
   { id: "workflows", label: COPY.nav.workflows, icon: Workflow },
@@ -173,6 +176,7 @@ export default function Home() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [competitors, setCompetitors] = useState<CompetitorTrack[]>([]);
   const [repurposeList, setRepurposeList] = useState<RepurposeWorkflow[]>([]);
+  const [connections, setConnections] = useState<ConnectionCard[]>([]);
 
   // Form states
   const [platform, setPlatform] = useState<Platform>("facebook");
@@ -244,7 +248,7 @@ export default function Home() {
     const wsId = activeWs.id;
     async function loadModuleData() {
       try {
-        const [accRes, inbRes, autoRes, seoRes, leadRes, compRes, repRes, aiRes] =
+        const [accRes, inbRes, autoRes, seoRes, leadRes, compRes, repRes, aiRes, connRes] =
           await Promise.all([
             fetch(`${apiBase}/workspaces/${wsId}/accounts`),
             fetch(`${apiBase}/workspaces/${wsId}/inbox`),
@@ -254,6 +258,7 @@ export default function Home() {
             fetch(`${apiBase}/workspaces/${wsId}/analytics/competitors`),
             fetch(`${apiBase}/workspaces/${wsId}/repurpose`),
             fetch(`${apiBase}/workspaces/${wsId}/ai-settings`),
+            fetch(`${apiBase}/workspaces/${wsId}/connections`),
           ]);
         if (accRes.ok) setAccounts(await accRes.json());
         if (inbRes.ok) setInbox(await inbRes.json());
@@ -262,6 +267,7 @@ export default function Home() {
         if (leadRes.ok) setLeads(await leadRes.json());
         if (compRes.ok) setCompetitors(await compRes.json());
         if (repRes.ok) setRepurposeList(await repRes.json());
+        if (connRes.ok) setConnections(await connRes.json());
         if (aiRes.ok) {
           const aiData = await aiRes.json();
           if (aiData) {
@@ -865,6 +871,35 @@ export default function Home() {
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* CONNECTIONS */}
+            {activeNav === "connections" && (
+              <ConnectionsView
+                connections={connections}
+                onConnectYouTube={async () => {
+                  if (!activeWs) return;
+                  const res = await fetch(
+                    `${apiBase}/connections/youtube/start?workspace_id=${activeWs.id}`,
+                    { method: "POST" }
+                  );
+                  if (res.ok) {
+                    const data = await res.json();
+                    window.location.href = data.auth_url;
+                  }
+                }}
+                onDisconnect={async (accountId) => {
+                  await fetch(`${apiBase}/connections/${accountId}/disconnect`, {
+                    method: "POST",
+                  });
+                  if (activeWs) {
+                    const connRes = await fetch(
+                      `${apiBase}/workspaces/${activeWs.id}/connections`
+                    );
+                    if (connRes.ok) setConnections(await connRes.json());
+                  }
+                }}
+              />
             )}
 
             {/* SOCIAL HUB */}
@@ -1668,6 +1703,12 @@ export default function Home() {
                 </p>
               </div>
             )}
+
+            <footer className="mt-12 pt-4 border-t border-white/[0.06] flex flex-wrap gap-4 text-xs text-[var(--muted)]">
+              <a href="/privacy" className="hover:text-white">Privacy Policy</a>
+              <a href="/terms" className="hover:text-white">Terms of Service</a>
+              <a href="/data-deletion" className="hover:text-white">Data Deletion</a>
+            </footer>
           </div>
         </main>
       </div>

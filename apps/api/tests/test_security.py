@@ -117,6 +117,26 @@ class SecurityAndIdorTests(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 400)
 
+    def test_data_persists_across_app_restart(self):
+        client1 = TestClient(app)
+        self._register_user(client1, "persist")
+        ws = client1.post("/api/v1/workspaces", json={"name": "Persist WS"}).json()
+        ws_id = ws["id"]
+        client1.post("/api/v1/automations", json={"workspace_id": ws_id, "name": "P-Auto", "trigger": "new_dm", "action": "ai_reply"})
+        client1.post("/api/v1/seo", json={"workspace_id": ws_id, "domain": "p.com", "target_keyword": "kw"})
+        client1.post("/api/v1/leads", json={"workspace_id": ws_id, "company": "P-Co", "contact_email": "p@p.com"})
+        client1.post("/api/v1/analytics/competitors", json={"workspace_id": ws_id, "domain": "c.com"})
+        client1.post("/api/v1/repurpose", json={"workspace_id": ws_id, "name": "P-Rep", "source_platform": "instagram", "destination_platform": "youtube"})
+
+        # Simulate fresh app process with same login cookie
+        client2 = TestClient(app)
+        client2.cookies.update(client1.cookies)
+        self.assertEqual(len(client2.get(f"/api/v1/workspaces/{ws_id}/automations").json()), 1)
+        self.assertEqual(len(client2.get(f"/api/v1/workspaces/{ws_id}/seo").json()), 1)
+        self.assertEqual(len(client2.get(f"/api/v1/workspaces/{ws_id}/leads").json()), 1)
+        self.assertEqual(len(client2.get(f"/api/v1/workspaces/{ws_id}/analytics/competitors").json()), 1)
+        self.assertEqual(len(client2.get(f"/api/v1/workspaces/{ws_id}/repurpose").json()), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

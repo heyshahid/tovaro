@@ -11,6 +11,7 @@ from app.routes.workspaces import router as workspaces_router
 from app.routes.automations import router as automations_router
 from app.routes.modules import router as modules_router
 from app.routes.ai import router as ai_router
+from app.routes.connections import router as connections_router
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -71,6 +72,7 @@ app.include_router(workspaces_router)
 app.include_router(automations_router)
 app.include_router(modules_router)
 app.include_router(ai_router)
+app.include_router(connections_router)
 
 
 @app.get("/health")
