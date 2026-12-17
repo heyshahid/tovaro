@@ -193,16 +193,22 @@ export default function LandingPage() {
           {/* Hero Visual Showcase */}
           <div
             id="how-it-works"
-            className="mt-12 p-6 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6 items-center text-left"
+            className="mt-12 p-6 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-[260px_1fr] gap-6 items-center text-left"
           >
-            <div className="p-5 rounded-xl border border-[#E2E8F0] bg-white shadow-sm">
+            <div className="p-5 rounded-xl border border-[#E2E8F0] bg-white shadow-sm space-y-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/tovaro-animated.gif"
+                alt="Tovaro Sync"
+                className="h-12 w-auto object-contain rounded-lg"
+              />
               <div className="text-[11px] font-semibold uppercase tracking-wider text-[#4F46E5]">
                 Input
               </div>
-              <div className="text-sm font-semibold text-[#0F172A] mt-1">
+              <div className="text-sm font-semibold text-[#0F172A]">
                 1 Content / Prompt
               </div>
-              <div className="text-xs text-[#475569] mt-1">
+              <div className="text-xs text-[#475569]">
                 YouTube video, post, or campaign brief
               </div>
             </div>
