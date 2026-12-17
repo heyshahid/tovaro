@@ -29,6 +29,7 @@ import {
 import { COPY } from "@/lib/copy";
 import { useApiHealth } from "@/hooks/useApiHealth";
 import { ConnectionsView, ConnectionCard } from "@/components/ConnectionsView";
+import { WorkflowsView } from "@/components/WorkflowsView";
 
 type NavId =
   | "workspace"
@@ -1531,157 +1532,56 @@ export default function Home() {
 
             {/* REPURPOSE WORKFLOWS */}
             {activeNav === "repurpose" && (
-              <div className="space-y-6">
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!activeWs || !repName.trim()) return;
-                    const res = await fetch(`${apiBase}/repurpose`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        workspace_id: activeWs.id,
-                        name: repName.trim(),
-                        source_platform: repSource,
-                        source_content_type: "Reels / Shorts",
-                        destination_platform: repDest,
-                        publish_mode: repMode,
-                        remove_watermark: repNoWatermark,
-                        burn_captions: repCaptions,
-                      }),
-                    });
-                    if (res.ok) {
-                      const created: RepurposeWorkflow = await res.json();
-                      setRepurposeList((prev) => [...prev, created]);
-                      setRepName("");
-                    }
-                  }}
-                  className="p-4 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] space-y-3"
-                >
-                  <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                    {COPY.repurpose.formTitle}
-                  </h2>
-                  <div className="grid grid-cols-1 min-[900px]:grid-cols-4 gap-2.5">
-                    <input
-                      type="text"
-                      placeholder={COPY.repurpose.namePlaceholder}
-                      value={repName}
-                      onChange={(e) => setRepName(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"
-                      required
-                    />
-                    <select
-                      value={repSource}
-                      onChange={(e) => setRepSource(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="instagram">Source: Instagram</option>
-                      <option value="tiktok">Source: TikTok</option>
-                      <option value="youtube">Source: YouTube</option>
-                      <option value="facebook">Source: Facebook</option>
-                      <option value="drive">Source: Google Drive</option>
-                    </select>
-                    <select
-                      value={repDest}
-                      onChange={(e) => setRepDest(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="youtube">Dest: YouTube Shorts</option>
-                      <option value="instagram">Dest: Instagram Reels</option>
-                      <option value="facebook">Dest: Facebook Reels</option>
-                      <option value="linkedin">Dest: LinkedIn</option>
-                      <option value="tiktok">Dest: TikTok</option>
-                    </select>
-                    <select
-                      value={repMode}
-                      onChange={(e) => setRepMode(e.target.value)}
-                      className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
-                    >
-                      <option value="auto">Mode: Auto-publish</option>
-                      <option value="scheduled">Mode: Scheduled</option>
-                    </select>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex items-center gap-4 text-xs text-[var(--muted)]">
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={repNoWatermark}
-                          onChange={(e) => setRepNoWatermark(e.target.checked)}
-                          className="accent-[var(--accent)]"
-                        />
-                        {COPY.repurpose.removeWatermark}
-                      </label>
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={repCaptions}
-                          onChange={(e) => setRepCaptions(e.target.checked)}
-                          className="accent-[var(--accent)]"
-                        />
-                        {COPY.repurpose.burnCaptions}
-                      </label>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={apiStatus !== "connected" || !activeWs}
-                      className="bg-[var(--accent)] text-white rounded-[6px] px-3 py-1.5 text-[13px] font-medium hover:opacity-90 disabled:opacity-50"
-                    >
-                      {COPY.repurpose.createButton}
-                    </button>
-                  </div>
-                </form>
-
-                {repurposeList.length === 0 ? (
-                  <div className="p-6 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] text-xs text-[var(--muted)]">
-                    {COPY.repurpose.empty}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {repurposeList.map((wf) => (
-                      <div
-                        key={wf.id}
-                        className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-[8px] border border-[var(--border)] bg-[var(--panel)]"
-                      >
-                        <div>
-                          <div className="text-[13px] font-medium text-[var(--text)]">
-                            {wf.name}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {wf.source_platform.toUpperCase()} →{" "}
-                            {wf.destination_platform.toUpperCase()} ·{" "}
-                            {wf.publish_mode}
-                            {wf.remove_watermark ? " · No watermark" : ""}
-                            {wf.burn_captions ? " · Captions" : ""}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await fetch(
-                              `${apiBase}/repurpose/${wf.id}/toggle`,
-                              { method: "PATCH" }
-                            );
-                            if (res.ok) {
-                              const updated: RepurposeWorkflow = await res.json();
-                              setRepurposeList((prev) =>
-                                prev.map((r) =>
-                                  r.id === updated.id ? updated : r
-                                )
-                              );
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text)]"
-                        >
-                          {wf.is_active
-                            ? COPY.repurpose.active
-                            : COPY.repurpose.paused}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <WorkflowsView
+                workflows={repurposeList}
+                onCreate={async (payload) => {
+                  if (!activeWs) return;
+                  const res = await fetch(`${apiBase}/repurpose`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ workspace_id: activeWs.id, ...payload }),
+                  });
+                  if (res.ok) {
+                    const created = await res.json();
+                    setRepurposeList((prev) => [...prev, created]);
+                  }
+                }}
+                onToggle={async (id) => {
+                  const res = await fetch(`${apiBase}/repurpose/${id}/toggle`, {
+                    method: "PATCH",
+                  });
+                  if (res.ok) {
+                    const updated = await res.json();
+                    setRepurposeList((prev) =>
+                      prev.map((r) => (r.id === updated.id ? updated : r))
+                    );
+                  }
+                }}
+                onDuplicate={async (id) => {
+                  const res = await fetch(`${apiBase}/workflows/${id}/duplicate`, {
+                    method: "POST",
+                  });
+                  if (res.ok && activeWs) {
+                    const listRes = await fetch(`${apiBase}/workspaces/${activeWs.id}/repurpose`);
+                    if (listRes.ok) setRepurposeList(await listRes.json());
+                  }
+                }}
+                onDelete={async (id) => {
+                  const res = await fetch(`${apiBase}/repurpose/${id}`, {
+                    method: "DELETE",
+                  });
+                  if (res.ok) {
+                    setRepurposeList((prev) => prev.filter((r) => r.id !== id));
+                  }
+                }}
+                onManualFetch={async (id) => {
+                  await fetch(`${apiBase}/workflows/${id}/fetch`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify([]),
+                  });
+                }}
+              />
             )}
 
             {/* AUDIT LOG (OWNER) */}
