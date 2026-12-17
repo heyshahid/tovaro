@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0E0F11;
-  --sidebar: #0B0C0E;
-  --panel: #121316;
-  --border: #23252A;
-  --border-subtle: #1E2024;
-  --text: #E8EAED;
+  --bg: #0A0A0F;
+  --sidebar: #0D0D14;
+  --panel: #12121A;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --text: #F4F4F6;
   --muted: #9BA0AA;
-  --accent: #2F6FEB;
-  --success: #3FB68B;
-  --active-nav: #1A1C20;
+  --accent: #6366F1;
+  --success: #10B981;
+  --active-nav: rgba(99, 102, 241, 0.14);
 }
 
 html,

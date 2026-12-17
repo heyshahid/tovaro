@@ -546,7 +546,9 @@ export default function Home() {
   );
 
   return (
-    <div className="flex h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div className="flex h-screen bg-[#0A0A0F] text-[#F4F4F6] relative overflow-hidden">
+      {/* Subtle top-center ambient aura */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(99,102,241,0.14),transparent)]" />
       {/* Desktop Sidebar (>= 900px) */}
       <aside className="hidden min-[900px]:block shrink-0">
         {sidebarContent}
@@ -631,8 +633,8 @@ export default function Home() {
         </header>
 
         {/* Scrollable Content */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-[1080px] px-8 py-9">
+        <main className="flex-1 overflow-y-auto relative z-10">
+          <div className="w-full max-w-[1600px] mx-auto px-8 py-6">
             {/* Offline Banner */}
             {apiStatus === "offline" && (
               <div className="mb-6 p-3 rounded-[8px] border border-[var(--border)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -655,118 +657,113 @@ export default function Home() {
             {/* WORKSPACE HOME */}
             {activeNav === "workspace" && (
               <div className="space-y-6">
-                {/* Page Header */}
-                <div className="flex flex-wrap items-start justify-between gap-4">
+                {/* Hero Header + Raycast-style Command Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h1 className="text-xl font-semibold tracking-tight text-[var(--text)]">
-                      {COPY.workspaceHome.title}
+                    <h1 className="text-2xl font-semibold tracking-tight text-white">
+                      Command Center
                     </h1>
-                    <p className="text-[13px] text-[var(--muted)] mt-1">
+                    <p className="text-[13px] text-[var(--muted)] mt-0.5">
                       {COPY.workspaceHome.description}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      className="h-9 px-3.5 rounded-xl border border-white/10 bg-[#12121A] text-xs text-[var(--muted)] hover:text-white flex items-center gap-3 transition"
+                    >
+                      <Search size={14} strokeWidth={1.6} />
+                      <span>Ask AI or press Ctrl+K</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setActiveNav("social")}
-                      className="px-3 py-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--panel)] text-[13px] font-medium text-[var(--text)] hover:bg-[var(--active-nav)] transition"
+                      className="h-9 px-3.5 rounded-xl border border-white/10 bg-[#12121A] text-[13px] font-medium text-white hover:bg-white/5 transition"
                     >
-                      {COPY.connectAccount}
+                      + Connect Account
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowWsMenu(true)}
-                      className="px-3 py-1.5 rounded-[6px] bg-[var(--accent)] text-[13px] font-medium text-white hover:opacity-90 transition"
+                      className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-[13px] font-medium text-white shadow-lg shadow-indigo-500/20 hover:opacity-95 transition"
                     >
-                      {COPY.newWorkspace}
+                      + New Campaign
                     </button>
                   </div>
                 </div>
 
-                {/* Summary Strip: One bordered panel split into 3 columns */}
-                <div className="rounded-[8px] border border-[var(--border)] bg-[var(--panel)] grid grid-cols-1 min-[900px]:grid-cols-3 divide-y min-[900px]:divide-y-0 min-[900px]:divide-x divide-[var(--border-subtle)]">
-                  <div className="p-4">
-                    <div className="text-xs text-[var(--muted)]">
-                      {COPY.workspaceHome.summary.accounts}
-                    </div>
-                    <div className="text-xl font-semibold mt-1">
-                      {accounts.length}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveNav("social")}
-                      className="text-xs text-[var(--muted)] hover:text-[var(--text)] mt-1.5 underline underline-offset-2"
+                {/* 4-Column KPI Metric Cards with Mini-Sparklines */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  {[
+                    { label: "Connected Accounts", value: accounts.length, tag: "Social", color: "#6366F1", pts: "0,24 20,18 40,20 60,10 80,14 100,4" },
+                    { label: "Scheduled Posts", value: repurposeList.length, tag: "Queue", color: "#8B5CF6", pts: "0,20 20,22 40,14 60,16 80,8 100,6" },
+                    { label: "Active AI Agents", value: automations.filter((a) => a.is_active).length, tag: "Live", color: "#10B981", pts: "0,22 20,16 40,18 60,12 80,6 100,4" },
+                    { label: "Leads Reached", value: leads.length, tag: "Outreach", color: "#38BDF8", pts: "0,26 20,20 40,15 60,17 80,9 100,5" },
+                  ].map((kpi) => (
+                    <div
+                      key={kpi.label}
+                      className="p-5 rounded-2xl border border-white/[0.08] bg-[#12121A] shadow-xl shadow-black/20 flex items-end justify-between gap-3"
                     >
-                      {COPY.workspaceHome.summary.accountsHelper}
-                    </button>
-                  </div>
-                  <div className="p-4">
-                    <div className="text-xs text-[var(--muted)]">
-                      {COPY.workspaceHome.summary.unread}
-                    </div>
-                    <div className="text-xl font-semibold mt-1">
-                      {inbox.filter((m) => !m.is_read).length}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveNav("inbox")}
-                      className="text-xs text-[var(--muted)] hover:text-[var(--text)] mt-1.5 underline underline-offset-2"
-                    >
-                      {COPY.workspaceHome.summary.unreadHelper}
-                    </button>
-                  </div>
-                  <div className="p-4">
-                    <div className="text-xs text-[var(--muted)]">
-                      {COPY.workspaceHome.summary.workspaces}
-                    </div>
-                    <div className="text-xl font-semibold mt-1">
-                      {workspaces.length}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowWsMenu(true)}
-                      className="text-xs text-[var(--muted)] hover:text-[var(--text)] mt-1.5 underline underline-offset-2"
-                    >
-                      {COPY.workspaceHome.summary.workspacesHelper}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Main Grid: Setup + This week | Activity (280px) */}
-                <div className="grid grid-cols-1 min-[900px]:grid-cols-[1fr_280px] gap-6 items-start">
-                  <div className="space-y-6">
-                    {/* Setup Panel */}
-                    <section className="rounded-[8px] border border-[var(--border)] bg-[var(--panel)]">
-                      <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
-                        <h2 className="text-[13px] font-semibold text-[var(--text)]">
-                          {COPY.workspaceHome.setupTitle}
-                        </h2>
-                        <span className="text-xs text-[var(--muted)]">
-                          {completedCount} {COPY.workspaceHome.setupCompleteSuffix}
+                      <div>
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/5 text-[var(--muted)]">
+                          {kpi.tag}
                         </span>
+                        <div className="text-xs text-[var(--muted)] mt-2.5">{kpi.label}</div>
+                        <div className="text-2xl font-semibold text-white mt-0.5">{kpi.value}</div>
                       </div>
-                      <div className="divide-y divide-[var(--border-subtle)]">
+                      <svg width="88" height="28" viewBox="0 0 100 28" fill="none" aria-hidden="true">
+                        <polyline
+                          points={kpi.pts}
+                          stroke={kpi.color}
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Main Split Section: 60% Left | 40% Right */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-7 space-y-6">
+                    {/* Interactive Onboarding Checklist with Progress Bar */}
+                    <section className="rounded-2xl border border-white/[0.08] bg-[#12121A] shadow-xl shadow-black/20 overflow-hidden">
+                      <div className="p-5 border-b border-white/[0.06] space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h2 className="text-sm font-semibold text-white">
+                            {COPY.workspaceHome.setupTitle}
+                          </h2>
+                          <span className="text-xs text-[var(--muted)]">
+                            {completedCount} {COPY.workspaceHome.setupCompleteSuffix}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-white/5 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] transition-all"
+                            style={{ width: `${(completedCount / 5) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="divide-y divide-white/[0.05]">
                         {setupSteps.map((step, idx) => (
                           <div
                             key={step.title}
-                            className="px-4 py-3 flex items-center justify-between gap-3"
+                            className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition"
                           >
                             <div className="flex items-start gap-3 min-w-0">
                               <span
                                 className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-medium shrink-0 mt-0.5 border ${
                                   step.done
-                                    ? "bg-[var(--success)]/15 border-[var(--success)]/40 text-[var(--success)]"
-                                    : "border-[var(--border)] text-[var(--muted)]"
+                                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
+                                    : "border-white/10 text-[var(--muted)]"
                                 }`}
                               >
-                                {step.done ? (
-                                  <Check size={12} strokeWidth={2} />
-                                ) : (
-                                  idx + 1
-                                )}
+                                {step.done ? <Check size={12} strokeWidth={2} /> : idx + 1}
                               </span>
                               <div className="min-w-0">
-                                <div className="text-[13px] font-medium text-[var(--text)]">
+                                <div className="text-[13px] font-medium text-white">
                                   {step.title}
                                 </div>
                                 <div className="text-xs text-[var(--muted)]">
@@ -775,16 +772,11 @@ export default function Home() {
                               </div>
                             </div>
                             <div className="flex items-center gap-2.5 shrink-0">
-                              <span className="text-[11px] px-2 py-0.5 rounded-[4px] border border-[var(--border-subtle)] text-[var(--muted)]">
-                                {step.done
-                                  ? COPY.workspaceHome.done
-                                  : COPY.workspaceHome.notStarted}
-                              </span>
                               {!step.done && (
                                 <button
                                   type="button"
                                   onClick={step.onAction}
-                                  className="px-2.5 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-xs font-medium text-[var(--text)] hover:bg-[var(--active-nav)] transition"
+                                  className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-white hover:bg-white/10 transition"
                                 >
                                   {step.action}
                                 </button>
@@ -795,28 +787,28 @@ export default function Home() {
                       </div>
                     </section>
 
-                    {/* This Week Panel */}
-                    <section className="rounded-[8px] border border-[var(--border)] bg-[var(--panel)] p-4">
-                      <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-[13px] font-semibold text-[var(--text)]">
+                    {/* Visual Weekly Content & Automation Timeline */}
+                    <section className="rounded-2xl border border-white/[0.08] bg-[#12121A] p-5 shadow-xl shadow-black/20">
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-sm font-semibold text-white">
                           {COPY.workspaceHome.thisWeekTitle}
                         </h2>
                         <button
                           type="button"
                           onClick={() => setActiveNav("social")}
-                          className="px-2.5 py-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-xs font-medium text-[var(--text)] hover:bg-[var(--active-nav)] transition"
+                          className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-medium text-white hover:bg-white/10 transition"
                         >
                           {COPY.schedulePost}
                         </button>
                       </div>
-                      <div className="grid grid-cols-7 gap-1.5 mb-3">
+                      <div className="grid grid-cols-7 gap-2 mb-3">
                         {WEEK_DAYS.map((day, idx) => (
                           <div
                             key={day}
-                            className={`p-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg)] text-center text-xs ${
+                            className={`p-2.5 rounded-xl border text-center text-xs ${
                               idx === todayIndex
-                                ? "font-semibold text-[var(--text)] border-[var(--border)]"
-                                : "text-[var(--muted)]"
+                                ? "font-semibold text-white border-indigo-500/40 bg-indigo-500/10"
+                                : "text-[var(--muted)] border-white/[0.06] bg-white/[0.02]"
                             }`}
                           >
                             {day}
@@ -829,15 +821,48 @@ export default function Home() {
                     </section>
                   </div>
 
-                  {/* Activity Panel (280px) */}
-                  <aside className="rounded-[8px] border border-[var(--border)] bg-[var(--panel)] p-4">
-                    <h2 className="text-[13px] font-semibold text-[var(--text)] mb-3">
-                      {COPY.workspaceHome.activityTitle}
-                    </h2>
-                    <p className="text-xs text-[var(--muted)]">
-                      {COPY.workspaceHome.noActivity}
-                    </p>
-                  </aside>
+                  {/* Right Column (40%): Live AI Agent Monitor + Activity Feed */}
+                  <div className="lg:col-span-5 space-y-6">
+                    <section className="rounded-2xl border border-white/[0.08] bg-[#12121A] p-5 shadow-xl shadow-black/20 space-y-3">
+                      <h2 className="text-sm font-semibold text-white">
+                        Live AI Agent Monitor
+                      </h2>
+                      {[
+                        { name: "Desktop Agent", role: "Windows Screen & Voice", active: true },
+                        { name: "Social Bot", role: "Auto-Reply & Repurpose", active: automations.some((a) => a.is_active) },
+                        { name: "Outreach Bot", role: "Lead Verification & Email", active: leads.length > 0 },
+                      ].map((bot) => (
+                        <div
+                          key={bot.name}
+                          className="flex items-center justify-between p-3 rounded-xl border border-white/[0.06] bg-white/[0.02]"
+                        >
+                          <div>
+                            <div className="text-[13px] font-medium text-white">{bot.name}</div>
+                            <div className="text-xs text-[var(--muted)]">{bot.role}</div>
+                          </div>
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)]">
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                bot.active
+                                  ? "bg-emerald-400 shadow-[0_0_8px_#10B981]"
+                                  : "bg-zinc-600"
+                              }`}
+                            />
+                            {bot.active ? "Active" : "Standby"}
+                          </span>
+                        </div>
+                      ))}
+                    </section>
+
+                    <aside className="rounded-2xl border border-white/[0.08] bg-[#12121A] p-5 shadow-xl shadow-black/20">
+                      <h2 className="text-sm font-semibold text-white mb-2">
+                        {COPY.workspaceHome.activityTitle}
+                      </h2>
+                      <p className="text-xs text-[var(--muted)]">
+                        {COPY.workspaceHome.noActivity}
+                      </p>
+                    </aside>
+                  </div>
                 </div>
               </div>
             )}
