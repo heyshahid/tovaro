@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 import keyboard, requests
 from PIL import ImageGrab
 import speech_recognition as sr
+import actions
+import voice
 
 root = tk.Tk()
 root.title("Tovaro · Windows Assistant")
@@ -21,7 +23,7 @@ stop = threading.Event()
 keyboard.add_hotkey("ctrl+alt+esc", stop.set)
 work = queue.Queue()
 status = tk.StringVar(value="Local mode · Ctrl+Alt+Esc stops all actions")
-tk.Label(root, textvariable=status).pack(padx=20, pady=12)
+tk.Label(root, textvariable=status, wraplength=420).pack(padx=20, pady=12)
 tk.Button(root, text="STOP", bg="firebrick", fg="white", command=stop.set).pack(
     fill="x"
 )
@@ -34,34 +36,95 @@ tk.Button(
 ).pack()
 
 
-def listen():
+def listen(provider, consent):
     try:
         recognizer = sr.Recognizer()
         with sr.Microphone() as mic:
             audio = recognizer.listen(mic, timeout=5, phrase_time_limit=5)
-        work.put((recognizer.recognize_sphinx(audio), None))
+        transcript = voice.transcribe(recognizer, audio, provider, stop, consent=consent)
+        if transcript and not stop.is_set():
+            work.put((transcript, None))
     except Exception:
         work.put(("Voice unavailable", None))
 
 
-tk.Button(
-    root,
-    text="Listen once · offline",
-    command=lambda: threading.Thread(target=listen, daemon=True).start(),
-).pack()
+def start_voice():
+    provider = voice.selected()
+    consent = False
+    if provider in voice.CLOUD:
+        consent = messagebox.askyesno(
+            "Voice privacy", f"Record and send one short audio clip to {provider}?",
+            default="no",
+        )
+        if not consent:
+            return
+    if not stop.is_set():
+        threading.Thread(target=listen, args=(provider, consent), daemon=True).start()
+
+
+tk.Button(root, text=f"Listen once · {voice.selected()}", command=start_voice).pack()
+
+
+def local_tool(kind):
+    if not messagebox.askyesno(
+        "Tovaro preview",
+        "Inspect the active window in 3 seconds? Switch to it and hover over "
+        "the intended control. No input will be sent.", default="no",
+    ) or stop.is_set():
+        return
+    text = entry.get() if kind == "type" else ""
+    root.withdraw()
+    root.after(3000, lambda: preview(kind, text))
+
+
+def preview(kind, text):
+    if stop.is_set():
+        return
+    try:
+        if kind == "inspect":
+            status.set(actions.inspect_window())
+            return
+        driver = actions.WindowsControls()
+        plan = actions.Plan(kind, driver.capture(), text)
+        if actions.execute(plan, stop, driver=driver, confirm=None) != "Preview only":
+            return
+        if not stop.is_set() and messagebox.askyesno(
+            "Local preview", plan.preview() + "\nProceed to final confirmation?",
+            default="no",
+        ):
+            def confirm(summary):
+                return messagebox.askyesno(
+                    "Tovaro approval", summary + "\nExecute now?", default="no"
+                )
+            result = actions.execute(plan, stop, driver=driver, confirm=confirm, dry_run=False)
+            logging.info("Local %s: %s", kind, result)
+            status.set(result)
+        else:
+            status.set("Preview only")
+    except Exception:
+        status.set("Unavailable or unsupported control. Check optional dependencies.")
+        logging.warning("Local tool unavailable: %s", kind)
+    finally:
+        if not stop.is_set():
+            root.deiconify()
+
+
+for kind, label in (("inspect", "Inspect active window"), ("click", "Preview button click"),
+                    ("type", "Preview typing entry text")):
+    tk.Button(root, text=label, command=lambda k=kind: local_tool(k)).pack()
 
 
 def bridge(url, code):
     session = requests.Session()
     try:
-        token = (
-            session.post(url + "/claim", json={"text": code}, timeout=5)
-            .raise_for_status()
-            .json()["token"]
-        )
+        claim = session.post(url + "/claim", json={"text": code}, timeout=5)
+        claim.raise_for_status()
+        token = claim.json()["token"]
         session.headers["Authorization"] = "Bearer " + token
         while not stop.wait(1):
-            item = session.get(url + "/poll", timeout=4).raise_for_status().json()
+            response = session.get(url + "/poll", timeout=4)
+            response.raise_for_status()
+            item = response.json()
             if item:
 
                 def report(state, key=item["id"]):

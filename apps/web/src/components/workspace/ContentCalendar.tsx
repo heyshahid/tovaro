@@ -1,7 +1,7 @@
 import { dateKey, type ViewProps } from "@/types/workspace";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 const nav =
-  "flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-[13px] font-medium shadow-xs hover:bg-zinc-50";
+  "flex items-center gap-1 rounded-lg border border-black/[0.06] bg-white px-3 py-2 text-[13px] font-medium shadow-xs hover:bg-zinc-50";
 export default function ContentCalendar({
   items,
   onOpen,
@@ -42,7 +42,7 @@ export default function ContentCalendar({
           </button>
         </div>
       </div>
-      <div className="overflow-auto rounded-2xl border border-zinc-200 shadow-xs">
+      <div className="overflow-auto rounded-2xl border border-black/[0.06] shadow-xs">
         <div className="grid min-w-[740px] grid-cols-7 gap-px bg-zinc-200">
           {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
             <div
@@ -83,9 +83,9 @@ export default function ContentCalendar({
                     <button
                       key={item.id}
                       onClick={() => onOpen(item.id)}
-                      className="mt-1 block w-full rounded-lg border border-indigo-100 bg-indigo-50 p-2 text-left text-[12px] text-indigo-950 hover:bg-indigo-100"
+                      className="mt-1 block w-full motion-safe:transition-transform motion-safe:hover:-translate-y-[2px] rounded-lg border border-zinc-100 bg-[#F7F7F5] p-2 text-left text-[12px] text-zinc-950 hover:bg-zinc-100"
                     >
-                      <span className="block font-semibold text-indigo-700">
+                      <span className="block font-semibold text-zinc-700">
                         {item.scheduledTime || "All day"}
                       </span>
                       <span className="line-clamp-3 [overflow-wrap:anywhere]">

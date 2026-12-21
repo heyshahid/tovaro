@@ -8,7 +8,7 @@ import {
 } from "@/types/workspace";
 
 const field =
-  "mt-2 block w-full min-w-0 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-[14px] text-zinc-900 shadow-xs";
+  "mt-2 block w-full min-w-0 rounded-lg border border-black/[0.06] bg-white px-3 py-2.5 text-[14px] text-[#111110] shadow-xs";
 export default function NotionEditor({
   item,
   onChange,
@@ -25,8 +25,8 @@ export default function NotionEditor({
     });
   }
   return (
-    <article className="mx-auto max-w-[920px] rounded-2xl border border-zinc-200 bg-white shadow-sm">
-      <div className="grid gap-4 border-b border-zinc-200 p-5 text-[12px] font-medium text-zinc-600 sm:grid-cols-2 lg:grid-cols-4">
+    <article className="mx-auto max-w-[920px] rounded-2xl border border-black/[0.06] bg-white shadow-sm">
+      <div className="grid gap-4 border-b border-black/[0.06] p-5 text-[12px] font-medium text-zinc-600 sm:grid-cols-2 lg:grid-cols-4">
         <label>
           Channel
           <select
@@ -93,17 +93,17 @@ export default function NotionEditor({
             className={
               "group my-2 flex items-start gap-3 rounded-xl py-2 " +
               (type === "callout"
-                ? "border border-amber-100 bg-amber-50 p-4 text-amber-950"
+                ? "border border-zinc-100 bg-[#F7F7F5] p-4 text-zinc-950"
                 : "")
             }
           >
             {type === "callout" && (
-              <Lightbulb className="mt-1 shrink-0 text-amber-600" size={19} />
+              <Lightbulb className="mt-1 shrink-0 text-zinc-600" size={19} />
             )}
             {type === "checklist" && (
               <input
                 type="checkbox"
-                className="mt-1.5 size-5 shrink-0 accent-indigo-600"
+                className="mt-1.5 size-5 shrink-0 accent-[#111110]"
                 aria-label={"Complete " + (text || "task")}
                 checked={!!checked}
                 onChange={(e) => edit(id, { checked: e.target.checked })}
@@ -130,7 +130,7 @@ export default function NotionEditor({
             />
             <button
               aria-label={"Delete block " + (i + 1)}
-              className="rounded-lg p-2 text-zinc-500 hover:bg-red-50 hover:text-red-600 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
+              className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-600 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
               onClick={() =>
                 update({ blocks: item.blocks.filter((b) => b.id !== id) })
               }
@@ -143,7 +143,7 @@ export default function NotionEditor({
           {blockTypes.map((type) => (
             <button
               key={type}
-              className="flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-2 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-50"
+              className="flex items-center gap-1 rounded-lg border border-black/[0.06] px-3 py-2 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-50"
               onClick={() =>
                 update({
                   blocks: [

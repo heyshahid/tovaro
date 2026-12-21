@@ -31,11 +31,24 @@ def task(db, w, kind, body, state="draft", due=None):
     return key
 
 
-def adapter():
-    return bool(
-        os.getenv("DELIVERY_URL", "").startswith("https://")
-        and os.getenv("DELIVERY_TOKEN")
+def local_adapter():
+    return (
+        os.getenv("LOCAL_ADAPTER") == "true"
+        and os.getenv("APP_ENV") == "development"
+        and os.getenv("LIVE_SENDING_ENABLED") == "false"
+        and os.getenv("VERCEL") != "1"
     )
+
+
+def adapter_url(name, path):
+    url = os.getenv(name, "")
+    if os.getenv("LOCAL_ADAPTER") == "true":
+        return local_adapter() and url == f"http://127.0.0.1:8010/{path}"
+    return url.startswith("https://")
+
+
+def adapter():
+    return bool(adapter_url("DELIVERY_URL", "delivery") and os.getenv("DELIVERY_TOKEN"))
 
 
 def live():
@@ -221,6 +234,9 @@ def draft(w: str, key: str, uid=Depends(access)):
 
 
 def verification(email):
+    if local_adapter():
+        # The local fixture never needs an external DNS lookup.
+        return verify_with_provider(email)
     try:
         records = dns.resolver.resolve(email.split("@")[-1], "MX", lifetime=4)
         if not any(str(r.exchange) != "." for r in records):
@@ -229,15 +245,18 @@ def verification(email):
         return "no_mx"
     except dns.exception.DNSException:
         return "dns_pending"
-    if not os.getenv("VERIFY_URL", "").startswith("https://") or not os.getenv(
-        "VERIFY_TOKEN"
-    ):
+    return verify_with_provider(email)
+
+
+def verify_with_provider(email):
+    if not adapter_url("VERIFY_URL", "verify") or not os.getenv("VERIFY_TOKEN"):
         return "mx_only"
     try:
         result = (
             httpx.post(
                 os.environ["VERIFY_URL"],
                 headers={"Authorization": "Bearer " + os.environ["VERIFY_TOKEN"]},
+                trust_env=not local_adapter(),
                 json={"email": email},
                 timeout=6,
             )
@@ -525,13 +544,15 @@ def audit(w: str, p: Text, uid=Depends(access)):
 def snapshot(w: str, p: Text, uid=Depends(access)):
     require_verified_user(uid)
     source = os.getenv("AD_SOURCE_URL", "")
-    if not source.startswith("https://") or not os.getenv("AD_TOKEN"):
+    token = os.getenv("AD_SOURCE_TOKEN") or os.getenv("AD_TOKEN")
+    if not adapter_url("AD_SOURCE_URL", "ad-source") or not token:
         raise HTTPException(409, "Ad data unavailable")
     data = (
         httpx.get(
             source,
             params={"domain": p.text},
-            headers={"Authorization": "Bearer " + os.environ["AD_TOKEN"]},
+            headers={"Authorization": "Bearer " + token},
+            trust_env=not local_adapter(),
         )
         .raise_for_status()
         .json()

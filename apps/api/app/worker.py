@@ -6,7 +6,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from app.policy import AgentConfig, working, matches, reply_text, safety, within
 from app.db import get_conn, init_db
 from app.mail import send, SITE
-from app.routes.studio import verification, sign, now, adapter, live
+from app.routes.studio import verification, sign, now, adapter, live, local_adapter
 
 
 def deliver(row):
@@ -110,6 +110,7 @@ def deliver(row):
         result = (
             httpx.post(
                 os.environ["DELIVERY_URL"],
+                trust_env=not local_adapter(),
                 json=dict(kind=kind, workspace=w, content=body),
                 headers={
                     "Authorization": "Bearer " + os.environ["DELIVERY_TOKEN"],
