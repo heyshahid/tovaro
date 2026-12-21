@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.db import get_conn, init_db
+from app.api.v1.content_items import router as content_router
 from app.routes.auth import router as auth_router
 from app.routes.workspaces import router as workspaces_router
 from app.routes.automations import router as automations_router
@@ -85,6 +86,7 @@ from app.routes import devices
 
 from app.routes import command
 
+app.include_router(content_router)
 app.include_router(command.router)
 app.include_router(devices.router)
 app.include_router(studio.router)

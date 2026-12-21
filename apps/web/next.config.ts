@@ -2,7 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   async redirects() {
-    return [{ source: "/login", destination: "/signin", permanent: true }];
+    return [
+      { source: "/register", destination: "/signup", permanent: false },
+      { source: "/login", destination: "/signin", permanent: true },
+    ];
   },
   async rewrites() {
     // Vercel routes requests to the Python service before Next.js.

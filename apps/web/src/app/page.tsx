@@ -1,134 +1,381 @@
 "use client";
-
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
-  Check,
-  ChevronDown,
-  Users,
-  Building2,
-  Briefcase,
-  Repeat,
+  ArrowUpRight,
+  CalendarDays,
+  PanelsTopLeft,
   Inbox,
-  Send,
+  Sparkles,
+  Menu,
+  X,
+  Check,
+  Video,
+  Building2,
+  BriefcaseBusiness,
   Monitor,
+  Layers,
+  ChartNoAxesCombined,
+  Code2,
+  ChevronDown,
+  MessageCircle,
+  Send,
+  Clock3,
+  Play,
+  AudioLines,
+  CircleDashed,
+  CircleDot,
+  CircleCheck,
 } from "lucide-react";
-import { Header, Preview, Resources } from "@/components/Site";
-import { KlyntLogo } from "@/components/KlyntLogo";
+import { api } from "@/lib/api";
 
-const WHO_ITS_FOR = [
-  {
-    icon: Users,
-    title: "Creators",
-    desc: "Turn a transcript into scripts for Shorts and Reels and drafts for social posts.",
-    bullets: [
-      "Create from a transcript",
-      "Schedule weekly slots",
-      "Review before scheduling",
-    ],
-  },
-  {
-    icon: Building2,
-    title: "Agencies",
-    desc: "Manage every client brand, inbox, and approval workflow in one calm workspace.",
-    bullets: [
-      "Isolated client workspaces",
-      "Role-based team access",
-      "Owner audit logs",
-    ],
-  },
-  {
-    icon: Briefcase,
-    title: "B2B Sales Teams",
-    desc: "Check lead addresses, manage opt-outs and track replies through your mail provider.",
-    bullets: [
-      "Lead verification & stages",
-      "SEO & GEO visibility",
-      "Unified reply inbox",
-    ],
-  },
+const wrap = "mx-auto w-full max-w-[1160px] px-5 sm:px-10";
+const surface =
+  "rounded-2xl border border-zinc-200 bg-white shadow-[0_2px_4px_#18181b05,0_8px_24px_#18181b03]";
+const button =
+  "inline-flex items-center justify-center gap-2 rounded-xl px-6 py-4 text-[15px] font-semibold tracking-tight transition hover:-translate-y-0.5";
+const dark = "bg-zinc-950 text-white shadow-md hover:bg-zinc-800";
+const title =
+  "text-[clamp(30px,4vw,45px)] leading-tight font-bold tracking-[-0.05em]";
+const nav = [
+  ["Modules", "#modules"],
+  ["Solutions", "#solutions"],
+  ["Pricing", "#pricing"],
+  ["Docs", "/docs"],
+  ["Download", "/download"],
 ];
 
-const SPOTLIGHTS = [
-  {
-    num: "01",
-    title: "Social & Repurpose Hub",
-    desc: "Draft and review tailored copy for YouTube Shorts, Instagram Reels, TikTok, LinkedIn, and Facebook.",
-    icon: Repeat,
-    tag: "Workflows",
-  },
-  {
-    num: "02",
-    title: "Unified Smart Inbox",
-    desc: "Manage every DM and comment from one place. Filter unread conversations, assign teammates, and draft quick replies without switching tabs.",
-    icon: Inbox,
-    tag: "Inbox",
-  },
-  {
-    num: "03",
-    title: "Sales & SEO/GEO Suite",
-    desc: "Check public pages, compare connected ad data and verify contacts before outreach.",
-    icon: Send,
-    tag: "Growth",
-  },
-  {
-    num: "04",
-    title: "Windows Voice + Screen Assistant",
-    desc: "Approve time checks and local screen captures by voice or text. Stop the assistant locally or revoke access from Studio.",
-    icon: Monitor,
-    tag: "Desktop",
-  },
-];
+function Brand() {
+  return (
+    <Link
+      href="/"
+      className="flex items-center gap-2.5 text-[21px] font-bold tracking-[-.05em]"
+    >
+      <Image
+        alt=""
+        src="/tovaro-icon.png"
+        width={32}
+        height={32}
+        className="rounded-xl"
+      />
+      Tovaro
+    </Link>
+  );
+}
+function Header() {
+  const [open, setOpen] = useState(false);
+  const [signed, setSigned] = useState(false);
+  useEffect(() => {
+    const check = () =>
+      api("/auth/me")
+        .then(() => setSigned(true))
+        .catch(() => setSigned(false));
+    void check();
+    window.addEventListener("pageshow", check);
+    return () => window.removeEventListener("pageshow", check);
+  }, []);
+  const links = nav.map(([name, path]) => (
+    <Link
+      key={name}
+      href={path}
+      onClick={() => setOpen(false)}
+      className="py-2 text-zinc-600 hover:text-black"
+    >
+      {name}
+    </Link>
+  ));
+  return (
+    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/85 backdrop-blur-md">
+      <div
+        className={
+          wrap +
+          " flex h-[72px] items-center justify-between text-[14px] font-semibold"
+        }
+      >
+        <Brand />
+        <nav className="hidden gap-8 lg:flex">{links}</nav>
+        <div className="flex items-center gap-3 sm:gap-6">
+          {!signed && (
+            <Link href="/signin" className="hidden sm:block">
+              Sign in
+            </Link>
+          )}
+          <Link
+            className={dark + " rounded-xl px-4 py-3 text-[13px]"}
+            href={signed ? "/dashboard" : "/register"}
+          >
+            {signed ? "Open Dashboard" : "Start free"}
+          </Link>
+          <button
+            className="lg:hidden"
+            aria-expanded={open}
+            aria-label="Toggle navigation"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
+      </div>
+      {open && (
+        <nav className="grid gap-2 border-t border-zinc-200 bg-white p-6 text-lg lg:hidden">
+          {links}
+          {!signed && <Link href="/signin">Sign in</Link>}
+        </nav>
+      )}
+    </header>
+  );
+}
 
-const PLANS = [
-  {
-    name: "Self-Hosted Open Source",
-    price: "$0",
-    period: "Forever",
-    desc: "Run the full core platform on your own server with MIT licensing.",
-    features: [
-      "Unlimited workspaces",
-      "SQLite / PostgreSQL",
-      "Windows Desktop Assistant",
-      "30 approvals per 30 days",
-    ],
-    cta: "Start Free",
-    href: "/signup",
-    primary: false,
-  },
-  {
-    name: "Cloud Pro",
-    price: "$29",
-    period: "/mo",
-    desc: "Approve up to 500 posts per rolling 30 days in each subscribed workspace.",
-    features: [
-      "Everything in Open Source",
-      "Higher publishing quota",
-      "Scheduled workflows",
-      "Email support",
-    ],
-    cta: "Choose Pro",
-    href: "/account/billing",
-    primary: true,
-  },
-  {
-    name: "Agency White-Label",
-    price: "$79",
-    period: "/mo",
-    desc: "Share published posts in a branded client portal. Approve up to 3,000 posts per rolling 30 days.",
-    features: [
-      "Everything in Cloud Pro",
-      "Client portal roles",
-      "Custom branding",
-      "Scoped client access",
-    ],
-    cta: "Choose Agency",
-    href: "/account/billing",
-    primary: false,
-  },
+const posts = [
+  [
+    "The studio tour",
+    "YouTube",
+    "Mon",
+    "09:00",
+    "bg-gradient-to-br from-indigo-300 via-violet-500 to-indigo-950",
+  ],
+  [
+    "Behind the edit",
+    "Instagram",
+    "Tue",
+    "13:00",
+    "bg-gradient-to-br from-rose-200 via-pink-400 to-red-700",
+  ],
+  [
+    "Our launch playbook",
+    "LinkedIn",
+    "Wed",
+    "10:30",
+    "bg-gradient-to-br from-amber-100 via-orange-300 to-rose-600",
+  ],
+  [
+    "Meet the team",
+    "TikTok",
+    "Thu",
+    "14:00",
+    "bg-gradient-to-br from-sky-100 via-blue-400 to-blue-900",
+  ],
+  [
+    "5 ways to reuse a clip",
+    "Instagram",
+    "Fri",
+    "11:00",
+    "bg-gradient-to-br from-teal-100 via-emerald-400 to-teal-900",
+  ],
+  [
+    "Friday roundup",
+    "YouTube",
+    "Fri",
+    "16:30",
+    "bg-gradient-to-br from-pink-200 via-fuchsia-400 to-purple-900",
+  ],
 ];
+const columns = [
+  ["Drafting", CircleDashed, "text-zinc-500"],
+  ["In Review", CircleDot, "text-amber-600"],
+  ["Scheduled", CircleCheck, "text-emerald-600"],
+] as const;
 
+function Board() {
+  return (
+    <div className="grid gap-4 md:grid-cols-3">
+      {columns.map(([label, Icon, tone], i) => (
+        <div key={label} className="rounded-2xl bg-zinc-100/80 p-3">
+          <h3 className="flex items-center gap-2 px-2 py-3 text-[14px] font-semibold">
+            <Icon size={16} className={tone} />
+            {label}
+            <span className="ml-auto rounded-md bg-zinc-200/70 px-2 text-xs text-zinc-600">
+              2
+            </span>
+          </h3>
+          {posts
+            .slice(i * 2, i * 2 + 2)
+            .map(([name, platform, day, time, color], j) => (
+              <article
+                key={name}
+                className="mt-2 rounded-xl border border-zinc-200 bg-white p-3.5 shadow-sm"
+              >
+                {!j && (
+                  <div
+                    className={
+                      color +
+                      " relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-lg"
+                    }
+                    aria-hidden
+                  >
+                    <div className="absolute -bottom-24 -left-5 size-48 rounded-full border-[22px] border-white/25 ring-[20px] ring-white/10" />
+                    <div className="absolute -right-10 -top-12 size-40 rotate-45 rounded-[36%] bg-white/20 shadow-xl" />
+                    {[Play, Layers, AudioLines].map(
+                      (Mark, k) =>
+                        k === i && (
+                          <Mark
+                            key={k}
+                            size={36}
+                            className="relative text-white drop-shadow-md"
+                          />
+                        ),
+                    )}
+                  </div>
+                )}
+                <h4 className="text-[15px] font-bold tracking-tight">{name}</h4>
+                <div className="mt-3 flex items-center justify-between gap-1 text-[12px] text-zinc-500">
+                  <span className="rounded-md bg-zinc-100 px-2 py-1 font-medium text-zinc-700">
+                    {platform}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Clock3 size={12} />
+                    {day} {time}
+                  </span>
+                </div>
+              </article>
+            ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+function Week() {
+  return (
+    <div className="grid gap-2 md:grid-cols-7">
+      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+        <div key={day} className="rounded-xl bg-zinc-50 p-2 md:min-h-80">
+          <h3 className="p-2 font-bold">{day}</h3>
+          {posts
+            .filter((p) => p[2] === day)
+            .map(([name, channel, , time, color]) => (
+              <div
+                key={name}
+                className="mb-2 rounded-lg border border-zinc-200 bg-white p-2.5 shadow-sm"
+              >
+                <div className={color + " mb-2 h-1.5 rounded-full"} />
+                <span className="text-xs">
+                  {time} · {channel}
+                </span>
+                <p className="mt-1 font-semibold">{name}</p>
+              </div>
+            ))}
+          {day.startsWith("S") && (
+            <p className="p-2 text-zinc-500">Open slot</p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+const conversations = [
+  [
+    "Maya Chen",
+    "Instagram DM",
+    "Can I get the studio checklist?",
+    "Of course, Maya! I’ll send the checklist here so you can use it for your next shoot.",
+  ],
+  [
+    "Jon Bell",
+    "YouTube comment",
+    "What mic did you use for the tour?",
+    "Hi Jon! We used a wireless lapel mic so we could move between rooms.",
+  ],
+  [
+    "Lea Ortiz",
+    "LinkedIn DM",
+    "Can we book a walkthrough?",
+    "Absolutely, Lea. Would Tuesday or Thursday work better for your team?",
+  ],
+];
+function Messages() {
+  const [index, select] = useState(0);
+  const [name, channel, message, draft] = conversations[index];
+  return (
+    <div className="grid gap-5 md:grid-cols-[1fr_2fr]">
+      <div>
+        {conversations.map(([who, via], i) => (
+          <button
+            key={who}
+            aria-pressed={index === i}
+            onClick={() => select(i)}
+            className={
+              "flex w-full items-center gap-3 rounded-xl p-4 text-left " +
+              (index === i ? "bg-indigo-50" : "hover:bg-zinc-50")
+            }
+          >
+            <MessageCircle size={18} />
+            <span>
+              <b>{who}</b>
+              <span className="block text-zinc-600">{via}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="rounded-xl border border-zinc-200 p-6 text-[15px]">
+        <b>{name}</b> · {channel}
+        <p className="my-6">{message}</p>
+        <div className="rounded-xl bg-indigo-50 p-5">
+          <h4 className="mb-3 flex items-center gap-2 font-semibold text-indigo-700">
+            <Sparkles size={16} />
+            AI Draft
+          </h4>
+          {draft}
+        </div>
+      </div>
+    </div>
+  );
+}
+const views = [
+  ["Board", PanelsTopLeft, Board],
+  ["Calendar", CalendarDays, Week],
+  ["Unified Inbox", Inbox, Messages],
+] as const;
+function Preview() {
+  const [tab, setTab] = useState(0);
+  const View = views[tab][2];
+  return (
+    <section
+      aria-label="Interactive product preview"
+      className="mx-auto mt-14 max-w-[1020px] rounded-[26px] border border-zinc-200 bg-white/60 p-2 text-left shadow-[0_25px_75px_-28px_#49449045] sm:p-3"
+    >
+      <div className={surface + " overflow-hidden"}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 p-4 sm:px-7">
+          <div className="flex items-center gap-3 text-[14px] font-bold">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
+              <Layers size={16} />
+            </span>
+            Studio workspace
+            <span className="rounded-full border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-500">
+              Interactive preview
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label="Preview view"
+            className="flex w-full rounded-xl bg-zinc-100 p-1 sm:w-auto"
+          >
+            {views.map(([label, Icon], i) => (
+              <button
+                key={label}
+                onClick={() => setTab(i)}
+                aria-pressed={i === tab}
+                className={
+                  "flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 py-2.5 text-[12px] font-semibold sm:px-4 sm:text-[13px] " +
+                  (i === tab
+                    ? "bg-white shadow-sm"
+                    : "text-zinc-600 hover:text-black")
+                }
+              >
+                <Icon size={15} className="hidden min-[410px]:block" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="p-3 sm:p-6 md:min-h-[380px]">
+          <View />
+        </div>
+      </div>
+    </section>
+  );
+}
 const FAQS = [
   {
     q: "Do I need a credit card to start?",
@@ -144,294 +391,283 @@ const FAQS = [
   },
 ];
 
+const audiences = [
+  [
+    Video,
+    "Creators",
+    "Turn one recording into a week of clips and captions. Review every draft before it goes out.",
+  ],
+  [
+    Building2,
+    "Agencies",
+    "Give each client a separate workspace and a clear place to review campaigns.",
+  ],
+  [
+    BriefcaseBusiness,
+    "B2B Sales Teams",
+    "Check lead addresses, track conversations, and plan your next follow-up.",
+  ],
+] as const;
+const modules = [
+  [
+    Layers,
+    "Social & Repurpose Hub",
+    "Start with a transcript. Shape it into short scripts and posts, then plan your publishing week.",
+  ],
+  [
+    Inbox,
+    "Unified Smart Inbox",
+    "See comments and DMs together. Assign a conversation or edit an AI draft before replying.",
+  ],
+  [
+    ChartNoAxesCombined,
+    "Sales & SEO/GEO Suite",
+    "Verify leads, track competitors, and check how easily people and AI search tools can find your site.",
+  ],
+  [
+    Monitor,
+    "Windows Voice + Screen Assistant",
+    "Give a voice command, review the proposed action, and approve it on your desktop.",
+  ],
+] as const;
+const plans = [
+  [
+    "Self-Hosted Open Source",
+    "0",
+    "Forever",
+    "Run Tovaro on your own infrastructure.",
+    ["MIT license", "Your choice of AI provider", "30 rolling approvals"],
+    "/open-source",
+    "Explore open source",
+  ],
+  [
+    "Cloud Pro",
+    "29",
+    "/mo",
+    "For teams that want a hosted workspace.",
+    ["Managed cloud hosting", "Team collaboration", "500 rolling approvals"],
+    "/register",
+    "Start free",
+  ],
+  [
+    "Agency White-Label",
+    "79",
+    "/mo",
+    "For agencies managing multiple brands.",
+    ["Client workspaces", "White-label branding", "3,000 rolling approvals"],
+    "/register",
+    "Start free",
+  ],
+] as const;
 export default function LandingPage() {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col">
+    <div className="min-h-screen bg-[#FAFAFA] text-[15px] text-zinc-950 [color-scheme:light]">
       <Header />
-
-      {/* Hero Section */}
-      <section className="bg-[var(--panel)] border-b border-[var(--border)]">
-        <div className="max-w-7xl mx-auto px-6 pt-16 pb-16 text-center">
-          <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
-            {[
-              "Platform drafts",
-              "Unified Client Inbox",
-              "Automated Workflows",
-            ].map((pillar) => (
-              <span
-                key={pillar}
-                className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--active-nav)] text-[var(--accent)] border border-indigo-200 text-xs font-medium"
-              >
-                {pillar}
+      <main>
+        <div className="relative isolate">
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,#18181b08_1px,transparent_1px),linear-gradient(to_bottom,#18181b08_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:linear-gradient(black_10%,transparent_95%)]"
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_32%_at_50%_55%,#e0e7ff99,transparent)]"
+          />
+          <div className={wrap + " pt-16 text-center sm:pt-20"}>
+            <Link
+              href="/open-source"
+              className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 py-2 text-[13px] font-semibold shadow-sm hover:border-indigo-300"
+            >
+              <Code2 size={16} className="text-indigo-600" />
+              MIT Open-Source
+              <ArrowUpRight size={14} />
+            </Link>
+            <h1 className="mx-auto mt-7 max-w-[1020px] text-balance text-[clamp(39px,6vw,76px)] font-bold leading-[1.09] tracking-[-.065em]">
+              One calm workspace for <br className="hidden lg:block" />
+              your socials, inbox,{" "}
+              <span className="bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">
+                and growth.
               </span>
-            ))}
-          </div>
-          <h1 className="text-4xl md:text-5xl font-semibold tracking-tight text-[var(--text)] max-w-4xl mx-auto leading-tight">
-            One calm workspace for your socials, inbox, and growth.
-          </h1>
-          <p className="text-base text-[var(--muted)] max-w-2xl mx-auto mt-4">
-            Prepare channel-specific drafts, assign conversations and review
-            scheduled work together.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
-            <Link
-              href="/signup"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent)] text-white text-sm font-medium shadow-sm transition"
-            >
-              Start Free — No Card Needed
-            </Link>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1.5 px-6 py-3 rounded-xl border border-[var(--border)] bg-[var(--panel)] text-sm font-medium text-[var(--text)] hover:bg-slate-50 transition"
-            >
-              Open Live Dashboard
-              <ArrowRight size={15} />
-            </Link>
-          </div>
-
-          <Preview />
-        </div>
-      </section>
-
-      {/* Section 01: Who It's For */}
-      <section className="max-w-7xl mx-auto px-6 py-16">
-        <div className="text-center mb-10">
-          <h2 className="text-2xl font-semibold text-[var(--text)]">
-            Who It&apos;s For
-          </h2>
-          <p className="text-sm text-[var(--muted)] mt-1">
-            Built for teams that publish, reply, and grow across multiple
-            channels.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {WHO_ITS_FOR.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.title}
-                className="p-6 rounded-2xl border border-[var(--border)] bg-[var(--panel)] shadow-[0_4px_20px_rgba(15,23,42,0.04)] space-y-4"
-              >
-                <span className="w-10 h-10 rounded-xl bg-[var(--active-nav)] text-[var(--accent)] flex items-center justify-center">
-                  <Icon size={20} strokeWidth={1.8} />
-                </span>
-                <div>
-                  <h3 className="text-base font-semibold text-[var(--text)]">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-[var(--muted)] mt-1">
-                    {item.desc}
-                  </p>
-                </div>
-                <ul className="space-y-1.5 text-xs text-[var(--muted)]">
-                  {item.bullets.map((b) => (
-                    <li key={b} className="flex items-center gap-2">
-                      <Check size={14} className="text-emerald-600 shrink-0" />
-                      {b}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Section 02: Alternating Feature Spotlights */}
-      <section
-        id="modules"
-        className="bg-[var(--panel)] border-y border-[var(--border)] py-16"
-      >
-        <div className="max-w-7xl mx-auto px-6 space-y-10">
-          <div className="text-center">
-            <h2 className="text-2xl font-semibold text-[var(--text)]">
-              Everything in One Workspace
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {SPOTLIGHTS.map((s) => {
-              const Icon = s.icon;
-              return (
-                <div
-                  key={s.num}
-                  className="p-6 rounded-2xl border border-[var(--border)] bg-[var(--bg)] space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--accent)]">
-                      {s.num} · {s.tag}
-                    </span>
-                    <Icon size={18} className="text-[var(--muted)]" />
-                  </div>
-                  <h3 className="text-lg font-semibold text-[var(--text)]">
-                    {s.title}
-                  </h3>
-                  <p className="text-sm text-[var(--muted)]">{s.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Section 03: Pricing Plans */}
-      <section id="pricing" className="max-w-7xl mx-auto px-6 py-16">
-        <div className="text-center mb-10">
-          <h2 className="text-2xl font-semibold text-[var(--text)]">
-            Simple, Transparent Pricing
-          </h2>
-          <p className="text-sm text-[var(--muted)] mt-1">
-            Self-host for free forever, or let us manage the cloud for you.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {PLANS.map((plan) => (
-            <div
-              key={plan.name}
-              className={`p-6 rounded-2xl border bg-[var(--panel)] shadow-[0_4px_20px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-6 ${
-                plan.primary
-                  ? "border-[var(--accent)] ring-1 ring-[var(--accent)]"
-                  : "border-[var(--border)]"
-              }`}
-            >
-              <div className="space-y-3">
-                <div className="text-sm font-semibold text-[var(--text)]">
-                  {plan.name}
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-semibold text-[var(--text)]">
-                    {plan.price}
-                  </span>
-                  <span className="text-xs text-[var(--muted)]">
-                    {plan.period}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--muted)]">{plan.desc}</p>
-                <ul className="space-y-2 pt-2 text-xs text-[var(--muted)]">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2">
-                      <Check size={14} className="text-emerald-600 shrink-0" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <Link
-                href={plan.href}
-                className={`w-full py-2.5 rounded-xl text-center text-sm font-medium transition ${
-                  plan.primary
-                    ? "bg-[var(--accent)] hover:bg-[var(--accent)] text-white"
-                    : "border border-[var(--border)] bg-[var(--panel)] text-[var(--text)] hover:bg-slate-50"
-                }`}
-              >
-                {plan.cta}
-              </Link>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Section 04: FAQ + Final CTA */}
-      <section className="bg-[var(--panel)] border-t border-[var(--border)] py-16">
-        <div className="max-w-3xl mx-auto px-6 space-y-4">
-          <h2 className="text-2xl font-semibold text-[var(--text)] text-center mb-6">
-            Frequently Asked Questions
-          </h2>
-          {FAQS.map((faq, idx) => (
-            <div
-              key={faq.q}
-              className="rounded-xl border border-[var(--border)] bg-[var(--bg)]"
-            >
-              <button
-                type="button"
-                aria-expanded={openFaq === idx}
-                onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                className="w-full px-5 py-4 flex items-center justify-between text-left text-sm font-medium text-[var(--text)]"
-              >
-                <span>{faq.q}</span>
-                <ChevronDown
-                  size={16}
-                  className={`transition ${openFaq === idx ? "rotate-180" : ""}`}
-                />
-              </button>
-              {openFaq === idx && (
-                <div className="px-5 pb-4 text-xs text-[var(--muted)]">
-                  {faq.a}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="paper">
-        <h2>Documentation and downloads</h2>
-        <Resources />
-      </section>
-      {/* 4-Column Footer */}
-      <footer className="border-t border-[var(--border)] bg-[var(--bg)] py-10 px-6">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 text-xs text-[var(--muted)]">
-          <div>
-            <div className="mb-2">
-              <KlyntLogo />
-            </div>
-            <p>
-              Manage every inbox, campaign, and workflow in one calm workspace.
+            </h1>
+            <p className="mx-auto mt-6 max-w-[620px] text-pretty text-[17px] leading-relaxed tracking-tight text-zinc-600 sm:text-[19px]">
+              Plan content, reply to customers, and follow up with leads. Let AI
+              prepare the drafts while you decide what goes out.
             </p>
-          </div>
-          <div className="space-y-1.5">
-            <div className="font-semibold text-[var(--text)] mb-2">Product</div>
-            <div>
-              <a href="/modules" className="hover:text-[var(--text)]">
-                Modules
-              </a>
-            </div>
-            <div>
-              <a href="/pricing" className="hover:text-[var(--text)]">
-                Pricing
-              </a>
-            </div>
-            <div>
-              <Link href="/dashboard" className="hover:text-[var(--text)]">
-                Dashboard
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link href="/register" className={button + " " + dark}>
+                Start Free — No Card Needed
+                <ArrowRight size={17} />
               </Link>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <div className="font-semibold text-[var(--text)] mb-2">Account</div>
-            <div>
-              <Link href="/signin" className="hover:text-[var(--text)]">
-                Log in
-              </Link>
-            </div>
-            <div>
-              <Link href="/signup" className="hover:text-[var(--text)]">
-                Start Free
-              </Link>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <div className="font-semibold text-[var(--text)] mb-2">Legal</div>
-            <div>
-              <Link href="/privacy-policy" className="hover:text-[var(--text)]">
-                Privacy Policy
-              </Link>
-            </div>
-            <div>
               <Link
-                href="/terms-of-service"
-                className="hover:text-[var(--text)]"
+                href="/studio"
+                className={
+                  button + " border border-zinc-200 bg-white shadow-sm"
+                }
               >
-                Terms of Service
+                Open Live Dashboard
+                <ArrowUpRight size={17} />
               </Link>
             </div>
-            <div>
-              <Link href="/data-deletion" className="hover:text-[var(--text)]">
-                Data Deletion
-              </Link>
-            </div>
+            <Preview />
           </div>
+        </div>
+        <div className={wrap}>
+          <section id="solutions" className="scroll-mt-24 py-24">
+            <h2 className={title}>Who it’s for</h2>
+            <div className="mt-8 grid gap-5 md:grid-cols-3">
+              {audiences.map(([Icon, label, desc]) => (
+                <article key={label} className={surface + " p-7"}>
+                  <Icon size={24} strokeWidth={1.7} />
+                  <h3 className="mb-2 mt-6 text-[21px] font-bold tracking-tight">
+                    {label}
+                  </h3>
+                  <p className="leading-relaxed text-zinc-600">{desc}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+          <section id="modules" className="scroll-mt-28">
+            <h2 className={title}>Four modules, one workspace</h2>
+            <div className="mt-8 grid gap-5 md:grid-cols-5">
+              {modules.map(([Icon, label, desc], i) => (
+                <article
+                  key={label}
+                  className={
+                    surface +
+                    " p-8 sm:p-10 " +
+                    (i === 0 || i === 3 ? "md:col-span-3" : "md:col-span-2")
+                  }
+                >
+                  <div className="inline-flex rounded-2xl bg-indigo-50 p-4 text-indigo-600">
+                    <Icon size={24} />
+                  </div>
+                  <h3 className="mb-3 mt-6 text-[24px] font-bold leading-tight tracking-tight">
+                    {label}
+                  </h3>
+                  <p className="max-w-[510px] leading-relaxed text-zinc-600">
+                    {desc}
+                  </p>
+                  {i === 0 && (
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      {[
+                        "YouTube",
+                        "Instagram",
+                        "TikTok",
+                        "LinkedIn",
+                        "Facebook",
+                      ].map((x) => (
+                        <span
+                          key={x}
+                          className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-[12px] font-semibold"
+                        >
+                          {x}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {i === 3 && (
+                    <p className="mt-6 text-[13px]">
+                      <kbd className="mr-2 rounded-lg border border-b-2 border-zinc-200 bg-zinc-50 px-3 py-2">
+                        Ctrl+Alt+Esc
+                      </kbd>{" "}
+                      Stop all actions
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+          <section id="pricing" className="scroll-mt-20 py-24">
+            <h2 className={title + " text-center"}>Pricing</h2>
+            <div className="mt-12 grid gap-6 lg:grid-cols-3">
+              {plans.map(([label, price, period, desc, items, url, cta], i) => (
+                <article
+                  key={label}
+                  className={
+                    surface +
+                    " relative flex flex-col p-7 " +
+                    (i === 1 ? "ring-2 ring-zinc-950" : "")
+                  }
+                >
+                  {i === 1 && (
+                    <span className="absolute -top-4 left-6 rounded-full bg-zinc-950 px-4 py-1 text-[12px] font-semibold text-white">
+                      Most Popular
+                    </span>
+                  )}
+                  <h3 className="text-[20px] font-bold tracking-tight">
+                    {label}
+                  </h3>
+                  <p className="my-5 flex items-baseline gap-2">
+                    <b className="text-[46px] tracking-[-.06em]">${price}</b>
+                    <span className="text-zinc-500">{period}</span>
+                  </p>
+                  <p className="flex-1 text-zinc-600">{desc}</p>
+                  <ul className="my-7 space-y-3 border-t border-zinc-200 pt-6 text-[14px]">
+                    {items.map((item) => (
+                      <li key={item} className="flex items-center gap-3">
+                        <Check size={16} />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    className={
+                      button + " " + (i === 1 ? dark : "border border-zinc-200")
+                    }
+                    href={url}
+                  >
+                    {cta}
+                    <ArrowRight size={16} />
+                  </Link>
+                </article>
+              ))}
+            </div>
+          </section>
+          <section className="mx-auto max-w-[780px] pb-24">
+            <h2 className="mb-6 text-[30px] font-bold tracking-tight">
+              Frequently asked questions
+            </h2>
+            {FAQS.map(({ q, a }) => (
+              <details key={q} className="group border-b border-zinc-200">
+                <summary className="flex items-center justify-between gap-3 py-5 font-semibold">
+                  {q}
+                  <ChevronDown
+                    className="shrink-0 group-open:rotate-180"
+                    size={18}
+                  />
+                </summary>
+                <p className="pb-6 leading-relaxed text-zinc-600">{a}</p>
+              </details>
+            ))}
+          </section>
+        </div>
+      </main>
+      <footer className="border-t border-zinc-200 bg-white">
+        <div
+          className={
+            wrap + " flex flex-wrap items-center justify-between gap-6 py-10"
+          }
+        >
+          <Brand />
+          <nav className="flex flex-wrap gap-5 text-[14px] text-zinc-600">
+            {[
+              ["Docs", "/docs"],
+              ["Privacy policy", "/privacy-policy"],
+              ["Terms of service", "/terms-of-service"],
+              ["Data deletion", "/data-deletion"],
+            ].map(([name, path]) => (
+              <Link key={path} className="hover:text-black" href={path}>
+                {name}
+              </Link>
+            ))}
+            <a
+              href="mailto:sam@zotirlabs.com"
+              className="flex items-center gap-2"
+            >
+              <Send size={14} />
+              sam@zotirlabs.com
+            </a>
+          </nav>
         </div>
       </footer>
     </div>

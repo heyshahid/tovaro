@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, ReactNode } from "react";
 import { api, base } from "@/lib/api";
 import { KlyntLogo } from "./KlyntLogo";
@@ -13,12 +14,14 @@ const links = [
   "download",
 ];
 export function Theme() {
+  const pathname = usePathname();
   const [dark, set] = useState(false);
   useEffect(() => {
     const d = localStorage.theme === "dark";
     document.documentElement.dataset.theme = d ? "dark" : "light";
     queueMicrotask(() => set(d));
   }, []);
+  if (pathname === "/" || pathname === "/studio") return null;
   return (
     <button
       className="theme"

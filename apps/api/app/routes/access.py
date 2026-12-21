@@ -345,7 +345,7 @@ def delete(p: a.VerifyEmailConfirm, uid=Depends(user)):
                     decrypt_secret(acc["access_token_enc"])
                 ):
                     raise HTTPException(503, "Revocation failed. Retry deletion")
-            for table in "supervisor_policy workspace_members social_accounts inbox_messages ai_settings audit_logs automations seo_audits leads competitors repurpose_workflows oauth_states workflow_items video_clips invites plans threads tasks events blocks devices switches".split():
+            for table in "content_items supervisor_policy workspace_members social_accounts inbox_messages ai_settings audit_logs automations seo_audits leads competitors repurpose_workflows oauth_states workflow_items video_clips invites plans threads tasks events blocks devices switches".split():
                 db.execute(f"DELETE FROM {table} WHERE workspace_id=?", (w,))
             db.execute("DELETE FROM workspaces WHERE id=?", (w,))
         db.execute(
