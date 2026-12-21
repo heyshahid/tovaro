@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { motion, MotionConfig } from "framer-motion";
 import {
@@ -16,8 +16,6 @@ import {
   PanelsTopLeft,
   Inbox,
   PenLine,
-  Menu,
-  X,
   Check,
   Video,
   Building2,
@@ -34,102 +32,17 @@ import {
   CircleDot,
   CircleCheck,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import {
+  Brand,
+  Header,
+  wrap,
+  dark,
+  button,
+  surface,
+} from "@/components/PublicFrame";
 
-const wrap = "mx-auto w-full max-w-[1160px] px-5 sm:px-10";
-const surface =
-  "rounded-2xl border border-black/[0.06] bg-white shadow-[0_2px_4px_#18181b05,0_8px_24px_#18181b03]";
-const button =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-6 py-4 text-[15px] font-semibold tracking-tight motion-safe:transition-transform motion-safe:active:scale-[0.98]";
-const dark = "bg-[#111110] text-white shadow-md hover:bg-zinc-800";
 const title =
   "text-[clamp(30px,4vw,45px)] leading-tight font-bold tracking-[-0.05em]";
-const nav = [
-  ["Modules", "#modules"],
-  ["Solutions", "#solutions"],
-  ["Pricing", "#pricing"],
-  ["Docs", "/docs"],
-  ["Download", "/download"],
-];
-
-function Brand() {
-  return (
-    <Link
-      href="/"
-      className="flex items-center gap-2.5 text-[21px] font-bold tracking-[-.05em]"
-    >
-      <svg aria-hidden viewBox="0 0 32 32" className="size-9">
-        <rect width="32" height="32" rx="9" fill="#111110" />
-        <path d="M6 9h20l-3 5H9zm7 7h6v7l-6 3z" fill="white" />
-      </svg>
-      Tovaro
-    </Link>
-  );
-}
-function Header() {
-  const [open, setOpen] = useState(false);
-  const [signed, setSigned] = useState(false);
-  useEffect(() => {
-    const check = () =>
-      api("/auth/me")
-        .then(() => setSigned(true))
-        .catch(() => setSigned(false));
-    void check();
-    window.addEventListener("pageshow", check);
-    return () => window.removeEventListener("pageshow", check);
-  }, []);
-  const links = nav.map(([name, path]) => (
-    <Link
-      key={name}
-      href={path}
-      onClick={() => setOpen(false)}
-      className="py-2 text-zinc-600 hover:text-black"
-    >
-      {name}
-    </Link>
-  ));
-  return (
-    <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-white/85 backdrop-blur-md">
-      <div
-        className={
-          wrap +
-          " flex h-[72px] items-center justify-between text-[14px] font-semibold"
-        }
-      >
-        <Brand />
-        <nav className="hidden gap-8 lg:flex">{links}</nav>
-        <div className="flex items-center gap-3 sm:gap-6">
-          {!signed && (
-            <Link href="/signin" className="hidden sm:block">
-              Sign in
-            </Link>
-          )}
-          <Link
-            className={dark + " rounded-xl px-4 py-3 text-[13px]"}
-            href={signed ? "/dashboard" : "/register"}
-          >
-            {signed ? "Open Dashboard" : "Start free"}
-          </Link>
-          <button
-            className="lg:hidden"
-            aria-expanded={open}
-            aria-label="Toggle navigation"
-            onClick={() => setOpen(!open)}
-          >
-            {open ? <X /> : <Menu />}
-          </button>
-        </div>
-      </div>
-      {open && (
-        <nav className="grid gap-2 border-t border-black/[0.06] bg-white p-6 text-lg lg:hidden">
-          {links}
-          {!signed && <Link href="/signin">Sign in</Link>}
-        </nav>
-      )}
-    </header>
-  );
-}
-
 const posts = [
   ["The studio tour", "YouTube", "Mon", "09:00"],
   ["Behind the edit", "Instagram", "Tue", "13:00"],

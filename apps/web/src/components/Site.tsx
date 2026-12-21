@@ -21,7 +21,12 @@ export function Theme() {
     document.documentElement.dataset.theme = d ? "dark" : "light";
     queueMicrotask(() => set(d));
   }, []);
-  if (pathname === "/" || pathname === "/studio") return null;
+  if (
+    ["/", "/studio", "/signin", "/signup", "/docs", "/download"].includes(
+      pathname,
+    )
+  )
+    return null;
   return (
     <button
       className="theme"
@@ -149,10 +154,21 @@ export function Providers({ link = false }: { link?: boolean }) {
       .catch(() => set([]));
   }, []);
   return (
-    <div className="resources">
+    <div
+      className={
+        link
+          ? "resources"
+          : "flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12px] font-medium text-zinc-500 [&>a:hover]:text-black"
+      }
+    >
       {list.map((p) => (
         <a
           key={p}
+          className={
+            link
+              ? undefined
+              : "mb-1 flex w-full items-center justify-center rounded-xl border border-black/[0.08] bg-white py-3 text-[14px] font-semibold text-[#111110] shadow-xs hover:bg-zinc-50 motion-safe:transition-transform motion-safe:active:scale-[0.98]"
+          }
           href={base + "/api/v1/auth/oauth/" + p + (link ? "?link=true" : "")}
         >
           {link ? "Link" : "Continue with"}{" "}

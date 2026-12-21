@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
+
 import { useRouter } from "next/navigation";
-import { Providers } from "@/components/Site";
-import { KlyntLogo } from "@/components/KlyntLogo";
+
+import { AuthPanel } from "@/components/AuthPanel";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
 
@@ -45,87 +45,50 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-[var(--panel)] border border-[var(--border)] rounded-2xl p-8 shadow-[0_4px_20px_rgba(15,23,42,0.04)] space-y-6">
-        <div>
-          <Link href="/">
-            <KlyntLogo />
-          </Link>
-          <h1 className="text-2xl font-semibold mt-2">Create your account</h1>
-          <p className="text-xs text-[var(--muted)] mt-1">
-            Start automating your social channels, workflows, and outreach.
-          </p>
-        </div>
-
-        {error && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-[var(--muted)] mb-1">
-              Full Name
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
-              className="w-full px-3 py-2 rounded-lg border border-[var(--border)] text-sm focus:outline-none focus:border-[var(--accent)]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--muted)] mb-1">
-              Work Email
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-              className="w-full px-3 py-2 rounded-lg border border-[var(--border)] text-sm focus:outline-none focus:border-[var(--accent)]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--muted)] mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              minLength={10}
-              maxLength={256}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3 py-2 rounded-lg border border-[var(--border)] text-sm focus:outline-none focus:border-[var(--accent)]"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent)] text-white text-sm font-medium transition disabled:opacity-50"
-          >
-            {loading ? "Creating account..." : "Start Free"}
-          </button>
-        </form>
-        <Providers />
-        <Link href="/forgot-password">Forgot password?</Link>
-
-        <p className="text-xs text-center text-[var(--muted)]">
-          Already have an account?{" "}
-          <Link
-            href="/signin"
-            className="text-[var(--accent)] font-medium hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
+    <AuthPanel
+      mode="signup"
+      loading={loading}
+      error={error}
+      onSubmit={handleSubmit}
+    >
+      <div>
+        <label htmlFor="name">Full name</label>
+        <input
+          type="text"
+          required
+          id="name"
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Your name"
+        />
       </div>
-    </main>
+      <div>
+        <label htmlFor="email">Work email</label>
+        <input
+          type="email"
+          required
+          id="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@company.com"
+        />
+      </div>
+      <div>
+        <label htmlFor="password">Password</label>
+        <input
+          type="password"
+          minLength={10}
+          maxLength={256}
+          required
+          id="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="••••••••"
+        />
+      </div>
+    </AuthPanel>
   );
 }
