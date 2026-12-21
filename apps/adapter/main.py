@@ -1,4 +1,4 @@
-"""Local integration contract adapter. No live social clients are installed."""
+"""Tovaro integration adapter. Outbound social clients default to dry run."""
 import hashlib
 import hmac
 import json
@@ -10,8 +10,12 @@ from uuid import uuid4
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
+
+from providers import handlers
+from providers.common import Prepared, Preview, receipt as validate_receipt
 
 app = FastAPI(title="Tovaro integration adapter")
 bearer = HTTPBearer(auto_error=False)
@@ -51,26 +55,21 @@ class Delivery(BaseModel):
     content: Content
 
 
-def stub(channel: str):
-    # Replace each registry entry with a client that returns a provider receipt
-    # only after acceptance and passes the same idempotency key downstream.
-    def accept(payload: Delivery, key: str) -> str:
-        if os.getenv("STUB_ACCEPT_DELIVERY") != "true":
-            raise HTTPException(503, f"{channel} provider not configured")
-        return f"stub-{channel}-{uuid4()}"
-    return accept
-
-
-handlers = {name: stub(name) for name in (
-    "youtube", "instagram", "linkedin", "x", "tiktok", "facebook"
-)}
+def accepted(receipt):
+    # Preserve the exact legacy worker body, including on replay.
+    mode = "dry-run" if receipt.startswith("stub-") else "provider"
+    return JSONResponse({"delivered": True, "id": receipt},
+                        headers={"X-Delivery-Mode": mode})
 
 
 @app.post("/delivery", dependencies=[authorize("DELIVERY_TOKEN")])
 def delivery(payload: Delivery, key: Annotated[Identifier, Header(alias="Idempotency-Key")]):
     raw = json.dumps(payload.model_dump(), sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(raw).hexdigest()
-    # Keep the local stub acceptance and receipt insert under one writer lock.
+    channel = payload.content.channel
+    identity = (payload.workspace, key)
+    # Reserve live requests before dispatch. A crash after sending must not
+    # cause an automatic second publication when the worker retries.
     with closing(sqlite3.connect(os.getenv("ADAPTER_DB", "adapter.db"))) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS receipts (
             workspace TEXT NOT NULL, request_key TEXT NOT NULL, digest TEXT NOT NULL,
@@ -78,19 +77,39 @@ def delivery(payload: Delivery, key: Annotated[Identifier, Header(alias="Idempot
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT digest, receipt FROM receipts WHERE workspace=? AND request_key=?",
-            (payload.workspace, key),
+            identity,
         ).fetchone()
         if row:
             if row[0] != digest:
                 raise HTTPException(409, "Idempotency key reused with different content")
-            receipt = row[1]
+            if not row[1]:
+                raise HTTPException(409, "Delivery pending or unconfirmed; reconcile before retry")
+            return accepted(row[1])
+
+        plan = handlers[channel](payload, key)
+        if isinstance(plan, Preview):
+            if os.getenv("STUB_ACCEPT_DELIVERY") != "true":
+                return JSONResponse({
+                    "delivered": False, "dry_run": True, "channel": channel,
+                    "kind": payload.kind, "reason": plan.reason, "missing": plan.missing,
+                }, status_code=503, headers={"X-Delivery-Mode": "dry-run"})
+            plan = f"stub-{channel}-{uuid4()}"
+
+        if isinstance(plan, Prepared):
+            db.execute("INSERT INTO receipts VALUES (?,?,?,?)", (*identity, digest, ""))
+            db.commit()
+            try:
+                receipt = validate_receipt(plan.send())
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+                raise HTTPException(502, "Provider acceptance unconfirmed") from None
+            db.execute("UPDATE receipts SET receipt=? WHERE workspace=? AND request_key=?",
+                       (receipt, *identity))
         else:
-            receipt = handlers[payload.content.channel](payload, key)
-            if not receipt:
+            if not isinstance(plan, str) or not plan.strip():
                 raise HTTPException(502, "Missing provider receipt")
-            db.execute("INSERT INTO receipts VALUES (?,?,?,?)",
-                       (payload.workspace, key, digest, receipt))
-    return {"delivered": True, "id": receipt}
+            receipt = plan
+            db.execute("INSERT INTO receipts VALUES (?,?,?,?)", (*identity, digest, receipt))
+    return accepted(receipt)
 
 
 class Verification(BaseModel):

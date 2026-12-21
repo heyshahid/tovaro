@@ -1,5 +1,34 @@
 # Tovaro adapter
 
+## Provider connectors
+
+Keep `ADAPTER_DRY_RUN=true` (the default) and `LIVE_SENDING_ENABLED=false`. No provider credentials are needed for tests. Store real credentials only in the adapter's secret manager. The inbound bearer tokens are independent of outbound OAuth credentials.
+
+| Module | Adapter environment variables | Supported operations |
+| --- | --- | --- |
+| YouTube | `YOUTUBE_ACCESS_TOKEN`, `YOUTUBE_ACCOUNT_ID` for replies | Data API v3 public comment replies and private MP4 upload interface |
+| Facebook Pages | `META_PAGE_ACCESS_TOKEN`, `META_GRAPH_VERSION`, `FACEBOOK_PAGE_ID`, `FACEBOOK_ACCOUNT_ID` for replies | Page feed posts and public comment replies |
+| Instagram | `META_PAGE_ACCESS_TOKEN`, `META_GRAPH_VERSION`, `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCOUNT_ID` for replies | Publishing interface for a ready container and public comment replies |
+| LinkedIn | `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_AUTHOR_URN`, `LINKEDIN_VERSION` | Text posts through the Posts API. Comment delivery is unsupported. |
+| X | `X_ACCESS_TOKEN`, `X_ACCOUNT_ID` for replies | User-context API v2 posts and public replies |
+
+The adapter binds one set of provider credentials to one `ADAPTER_WORKSPACE_ID`. Keep different workspaces' credentials separate. Set the Graph version in `vNN.0` format and the LinkedIn version in `YYYYMM` format using a supported version for the app. LinkedIn accepts a person or organization URN. Supply scoped OAuth access tokens externally and rotate them before expiry. TikTok remains stub-only.
+
+The existing text delivery contract carries no media. YouTube uploads need a trusted caller to pass MP4 bytes to `youtube.prepare(..., video=...)`. Instagram requires a previously prepared media container with the approved caption via `meta.prepare(..., container_id=...)`. The HTTP endpoint cannot publish these media types until a trusted media stage is connected. It never fetches caller-provided file paths or media URLs.
+
+For public replies and any publish request that specifies an account, the matching `*_ACCOUNT_ID` must equal the Tovaro social account ID in `content.account`. This includes `LINKEDIN_ACCOUNT_ID` for account-specific LinkedIn posts. A trusted inbound integration must supply `comment:<provider-id>` for YouTube and Meta or `post:<provider-id>` for X in `content.thread`. Untyped threads and DMs are never automatically converted into public replies.
+
+### Receipts and retries
+
+- Send the existing bearer token and `Idempotency-Key` to `POST /delivery`. A dry run without explicit acceptance returns HTTP 503 with `delivered: false`, `dry_run: true`, channel, kind, reason and missing setting names. No provider call is made and no successful ID is issued.
+- Only isolated fixtures should use `STUB_ACCEPT_DELIVERY=true`. It forces simulated acceptance and returns the original worker body with `delivered: true`, a `stub-...` ID and the header `X-Delivery-Mode: dry-run`. The worker counts this as sent. Leave stub acceptance off for real workloads.
+- A real dispatch requires all credentials, a matching workspace, dry run explicitly disabled, live sending explicitly authorized and stub acceptance off. Only a provider receipt can complete that path. No live configuration is needed for this guide.
+- Identical accepted retries return the original receipt even after settings change. Reusing a key with a different payload in the same workspace returns 409. The local SQLite file must survive restarts. Live calls reserve a key before HTTP. A timeout, HTTP 202 pending response or malformed receipt leaves an unconfirmed reservation. Reconcile the provider record manually before retrying. Do not bypass the reservation with a new key.
+
+### Meta inbound verification
+
+Set `META_APP_SECRET` to the Meta app secret. Call `providers.meta.verify_webhook(raw_body, signature)` with the original request bytes and the full `X-Hub-Signature-256` header before parsing. Missing, malformed or mismatched signatures return false. This helper does not expose a public webhook route. Keep the separate `EVENT_SECRET` for the adapter-to-Tovaro HMAC signature.
+
 ## Local development
 
 The adapter accepts stub deliveries on `http://127.0.0.1:8010` and signs inbox events for FastAPI on `http://127.0.0.1:8000`. Leave the Next.js process and its proxies running at [localhost:3000](http://localhost:3000) and [Studio](http://localhost:3000/studio).
@@ -46,6 +75,7 @@ AD_SOURCE_TOKEN=<ad source secret>
 EVENT_SECRET=<event signing secret>
 TOVARO_API_URL=http://127.0.0.1:8000
 LIVE_SENDING_ENABLED=false
+ADAPTER_DRY_RUN=true
 ENABLE_SIMULATION=true
 STUB_ACCEPT_DELIVERY=true
 STUB_DELIVERABLE=false

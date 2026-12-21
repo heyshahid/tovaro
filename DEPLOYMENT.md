@@ -78,6 +78,6 @@ curl -fsS https://tovaro-app.vercel.app/ready
 
 From apps/adapter install requirements.txt in a virtual environment, copy .env.example to .env and configure test secrets. Run `python -m unittest discover` and `python -m uvicorn main:app --env-file .env --host 127.0.0.1 --port 8010`.
 
-The API expects HTTPS adapter URLs. Use an isolated HTTPS test proxy. Map DELIVERY_URL to /delivery, VERIFY_URL to /verify and AD_SOURCE_URL to /ad-source. Match DELIVERY_TOKEN and VERIFY_TOKEN on both sides. API AD_TOKEN maps to adapter AD_SOURCE_TOKEN. Use a shared EVENT_SECRET. POST /simulate-inbound requires the delivery bearer, ENABLE_SIMULATION=true, and valid workspace and social account IDs. It writes inbox events to the configured test API.
+The API expects HTTPS adapter URLs by default. For local-only HTTP testing, follow the [adapter smoke test guide](apps/adapter/README.md) instead of copying the template. Match DELIVERY_TOKEN, VERIFY_TOKEN, AD_SOURCE_TOKEN and EVENT_SECRET on both sides. The API also accepts the legacy AD_TOKEN. POST /simulate-inbound requires the delivery bearer, ENABLE_SIMULATION=true, and valid workspace and social account IDs. It writes inbox events to the configured test API.
 
 Stub receipts, ad counts and verification flags are fixtures. Keep them disconnected from production. Implement authenticated provider clients and durable downstream idempotency before permitting actual sends.
