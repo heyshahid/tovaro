@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Cookie
+from fastapi import APIRouter, Cookie, HTTPException
+from app.analysis import gateway_model
 from pydantic import BaseModel
 from app.db import get_conn
 from app.routes.auth import get_current_user_id, require_workspace_role
@@ -11,7 +12,7 @@ router = APIRouter(prefix="/api/v1", tags=["ai"])
 
 class AiSettingsUpdate(BaseModel):
     workspace_id: str
-    provider: str  # openai | anthropic | gemini | ollama
+    provider: str  # neon | openai | anthropic | gemini | ollama
     model: str
     api_key: Optional[str] = None
 
@@ -37,8 +38,15 @@ def get_ai_settings(workspace_id: str, acc_session: str | None = Cookie(default=
             "SELECT workspace_id, provider, model, api_key_enc, updated_at FROM ai_settings WHERE workspace_id = ?",
             (workspace_id,),
         ).fetchone()
-        if not row:
-            return None
+        if not row or row["provider"] == "neon":
+            default = gateway_model()
+            if not row and not default:
+                return None
+            return AiSettingsOut(
+                workspace_id=workspace_id, provider="neon",
+                model=row["model"] if row else default,
+                has_api_key=bool(default), updated_at=row["updated_at"] if row else "",
+            )
         enc = row["api_key_enc"]
         masked = mask_secret(decrypt_secret(enc)) if enc else ""
         return AiSettingsOut(
@@ -58,6 +66,10 @@ def save_ai_settings(
     require_workspace_role(
         payload.workspace_id, get_current_user_id(acc_session), {"Owner", "Admin"}
     )
+    if payload.provider == "neon":
+        if not gateway_model():
+            raise HTTPException(409, "Neon AI Gateway is not configured on the server")
+        payload.api_key = None
     now = datetime.now(timezone.utc).isoformat()
     enc_key = encrypt_secret(payload.api_key) if payload.api_key else None
     with get_conn() as conn:
@@ -77,7 +89,7 @@ def save_ai_settings(
         workspace_id=payload.workspace_id,
         provider=payload.provider,
         model=payload.model,
-        has_api_key=bool(payload.api_key),
+        has_api_key=payload.provider == "neon" or bool(payload.api_key),
         masked_key=mask_secret(payload.api_key),
         updated_at=now,
     )

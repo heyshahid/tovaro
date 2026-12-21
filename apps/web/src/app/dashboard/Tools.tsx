@@ -308,12 +308,18 @@ export function Tools({
             <div className="grid grid-cols-1 min-[900px]:grid-cols-4 gap-2.5">
               <select
                 value={aiProvider}
-                onChange={(e) => setAiProvider(e.target.value)}
+                onChange={(e) => {
+                    setAiProvider(e.target.value);
+                    setAiKey("");
+                    setAiConfigured(false);
+                    setAiModel(e.target.value === "neon" ? "gpt-oss-20b" : "");
+                  }}
                 className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)]"
               >
                 <option value="gemini">Google Gemini</option>
                 <option value="openai">OpenAI</option>
                 <option value="anthropic">Anthropic Claude</option>
+                <option value="neon">Neon AI Gateway</option>
                 <option value="ollama">Local Ollama</option>
               </select>
               <input
@@ -326,7 +332,8 @@ export function Tools({
               />
               <input
                 type="password"
-                placeholder="API Key (optional for Ollama)"
+                disabled={aiProvider === "neon"}
+                placeholder={aiProvider === "neon" ? "Server credential" : "API Key (optional for Ollama)"}
                 value={aiKey}
                 onChange={(e) => setAiKey(e.target.value)}
                 className="bg-[var(--bg)] border border-[var(--border)] rounded-[6px] px-3 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--muted)]"

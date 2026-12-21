@@ -7,6 +7,12 @@ LOG_LEVEL=INFO
 # Required for cloud. Use a persistent PostgreSQL database and TLS when remote.
 # Local alternative: sqlite:///./acc.db (run commands in apps/api).
 DATABASE_URL=sqlite:///./acc.db
+# Optional direct PostgreSQL connection for Alembic. Keep all credentials server-side.
+DATABASE_URL_UNPOOLED=
+# Neon deploy supplies these in the root .env.local. Workspace settings take precedence.
+NEON_AI_GATEWAY_BASE_URL=
+NEON_AI_GATEWAY_TOKEN=
+NEON_AI_GATEWAY_MODEL=gpt-oss-20b
 # Compose only, mandatory. Choose a long random URL-safe alphanumeric value.
 POSTGRES_PASSWORD=
 # Set false after a separate alembic upgrade head in replicated deployments.

@@ -3,7 +3,7 @@ from urllib.parse import urlsplit, urljoin
 from bs4 import BeautifulSoup
 from fastapi import HTTPException
 import httpx
-from app.db import get_conn
+from app.db import get_conn, setting
 from app.security import decrypt_secret
 
 
@@ -110,12 +110,21 @@ def analyze(url):
     )
 
 
+def gateway_model():
+    if setting("NEON_AI_GATEWAY_TOKEN") and setting("NEON_AI_GATEWAY_BASE_URL"):
+        return setting("NEON_AI_GATEWAY_MODEL") or "gpt-oss-20b"
+    return ""
+
+
 def model(w):
     with get_conn() as db:
         row = db.execute(
             "SELECT * FROM ai_settings WHERE workspace_id=?", (w,)
         ).fetchone()
-    if not row:
+    if not row or row["provider"] == "neon":
+        default = gateway_model()
+        if default:
+            return row or dict(provider="neon", model=default), setting("NEON_AI_GATEWAY_TOKEN")
         raise HTTPException(409, "Configure an AI model in Workflows first")
     return row, decrypt_secret(row["api_key_enc"]) if row["api_key_enc"] else ""
 
@@ -179,6 +188,16 @@ def generate(w, instruction, source, override=""):
                 .raise_for_status()
                 .json()["content"][0]["text"]
             )
+        if provider == "neon":
+            base = setting("NEON_AI_GATEWAY_BASE_URL").rstrip("/").removesuffix("/v1")
+            response = http.post(
+                base + "/v1/chat/completions",
+                headers={"Authorization": "Bearer " + key},
+                json=dict(model=name, messages=messages, max_tokens=3000),
+            )
+            if response.status_code in (402, 403):
+                raise HTTPException(503, "Check Neon AI Gateway access and credits or choose another provider")
+            return response.raise_for_status().json()["choices"][0]["message"]["content"]
         if provider not in ("openai", "ollama"):
             raise HTTPException(422, "Unsupported model provider")
         url = (
