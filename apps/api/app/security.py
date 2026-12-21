@@ -15,14 +15,19 @@ SECRET_KEY = os.getenv("SECRET_KEY", _DEFAULT_SECRET)
 ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY", "")
 
 if IS_PROD:
-    if not SECRET_KEY or SECRET_KEY == _DEFAULT_SECRET:
-        raise RuntimeError("SECRET_KEY must be set to a strong random value in production.")
+    if len(SECRET_KEY) < 32 or SECRET_KEY == _DEFAULT_SECRET:
+        raise RuntimeError(
+            "SECRET_KEY must be set to a strong random value in production."
+        )
     if not ENCRYPTION_KEY or ENCRYPTION_KEY == _DEFAULT_FERNET:
-        raise RuntimeError("ENCRYPTION_KEY must be set to a valid Fernet key in production.")
+        raise RuntimeError(
+            "ENCRYPTION_KEY must be set to a valid Fernet key in production."
+        )
 
 if not ENCRYPTION_KEY or ENCRYPTION_KEY == _DEFAULT_FERNET:
     # Dev-only deterministic fallback derived from SECRET_KEY so restarts keep dev keys readable
     import base64
+
     _derived = hashlib.sha256(SECRET_KEY.encode("utf-8")).digest()
     _FERNET = Fernet(base64.urlsafe_b64encode(_derived))
 else:
@@ -30,13 +35,15 @@ else:
 
 SESSION_COOKIE_NAME = "acc_session"
 SESSION_ABSOLUTE_TTL = 60 * 60 * 24 * 7  # 7 days
-SESSION_IDLE_TTL = 60 * 60 * 24        # 24 hours
+SESSION_IDLE_TTL = 60 * 60 * 24  # 24 hours
 PBKDF2_ITERATIONS = 600_000
 
 
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS
+    )
     return f"{salt}${dk.hex()}"
 
 
@@ -45,7 +52,9 @@ def verify_password(password: str, stored: str) -> bool:
         salt, expected_hex = stored.split("$", 1)
     except ValueError:
         return False
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS
+    )
     return hmac.compare_digest(dk.hex(), expected_hex)
 
 

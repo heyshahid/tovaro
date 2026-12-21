@@ -13,7 +13,7 @@ YOUTUBE_DAILY_QUOTA = 10_000
 class YouTubeAdapter(PlatformAdapter):
     platform = "youtube"
     capabilities = {
-        "role": "both",
+        "role": "source",
         "media": ["video"],
         "implemented": True,
         "scopes": [
@@ -66,19 +66,61 @@ class YouTubeAdapter(PlatformAdapter):
 
     def revoke(self, token: str) -> bool:
         try:
-            res = httpx.post(YOUTUBE_REVOKE_URL, params={"token": token}, timeout=5)
+            res = httpx.post(YOUTUBE_REVOKE_URL, data={"token": token}, timeout=5)
             return res.status_code in (200, 400)
         except Exception:
             return False
 
     def list_sources(self, access_token: str) -> list[dict[str, Any]]:
-        return []
+        result = (
+            httpx.get(
+                "https://www.googleapis.com/youtube/v3/channels",
+                params={"part": "contentDetails,snippet", "mine": "true"},
+                headers={"Authorization": "Bearer " + access_token},
+                timeout=10,
+            )
+            .raise_for_status()
+            .json()
+        )
+        return [
+            {
+                "id": c["contentDetails"]["relatedPlaylists"]["uploads"],
+                "title": c["snippet"]["title"],
+            }
+            for c in result.get("items", [])
+        ]
 
-    def fetch_new_items(self, access_token: str, source_id: str) -> list[dict[str, Any]]:
-        return []
+    def fetch_new_items(
+        self, access_token: str, source_id: str
+    ) -> list[dict[str, Any]]:
+        result = (
+            httpx.get(
+                "https://www.googleapis.com/youtube/v3/playlistItems",
+                params={"part": "snippet", "playlistId": source_id, "maxResults": 25},
+                headers={"Authorization": "Bearer " + access_token},
+                timeout=10,
+            )
+            .raise_for_status()
+            .json()
+        )
+        entries = []
+        for item in result.get("items", []):
+            s = item["snippet"]
+            video = s["resourceId"]["videoId"]
+            entries.append(
+                dict(
+                    source_item_id=video,
+                    title=s["title"],
+                    caption=s.get("description", ""),
+                    source_url="https://www.youtube.com/watch?v=" + video,
+                )
+            )
+        return entries
 
     def publish(self, access_token: str, payload: dict[str, Any]) -> dict[str, Any]:
-        raise NotImplementedError("YouTube upload scope will be added in Phase C.")
+        raise PermissionError(
+            "Read-only YouTube connection. Publishing requires a configured delivery adapter."
+        )
 
     def get_status(self, access_token: str) -> dict[str, Any]:
         return {"status": "connected"}

@@ -35,7 +35,9 @@ export function ConnectionsView({
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-white">{c.label}</span>
+                <span className="text-sm font-semibold text-white">
+                  {c.label}
+                </span>
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-[#9BA0AA] uppercase">
                   {c.role}
                 </span>

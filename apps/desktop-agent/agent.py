@@ -1,94 +1,145 @@
-"""
-AI Command Center — Windows Voice & Screen Agent (Freefall-style).
-Captures screen via mss, enforces safety guardrails, and executes actions via pyautogui.
-"""
+"""Interactive local-only planner. Screenshots never leave this computer."""
 
-import os
-import time
-from pathlib import Path
+import threading, queue, datetime, pathlib, logging
+import tkinter as tk
+from tkinter import simpledialog, messagebox
+from urllib.parse import urlsplit
+import keyboard, requests
+from PIL import ImageGrab
+import speech_recognition as sr
 
-try:
-    import mss
-    import pyautogui
-    from PIL import Image
-except ImportError:
-    mss = None
-    pyautogui = None
-    Image = None
-
-DANGEROUS_ACTIONS = {"delete", "pay", "purchase", "send_email", "publish"}
-APP_ALLOWLIST = {"chrome.exe", "msedge.exe", "code.exe", "explorer.exe"}
-SCREENSHOT_DIR = Path(__file__).resolve().parent / "screenshots"
-LOG_FILE = Path(__file__).resolve().parent / "agent_actions.log"
-
-
-def _log_action(action: str, details: str) -> None:
-    with LOG_FILE.open("a", encoding="utf-8") as f:
-        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} | {action} | {details}\n")
-
-
-def confirm_action(action_name: str, details: str) -> bool:
-    if action_name.lower() in DANGEROUS_ACTIONS:
-        ans = input(f"[SAFETY CHECK] Allow '{action_name}' ({details})? [y/N]: ")
-        return ans.strip().lower() == "y"
-    return True
-
-
-def capture_screen(filename: str = "latest.png") -> Path | None:
-    if mss is None or Image is None:
-        print("Install dependencies first: pip install -r requirements.txt")
-        return None
-    SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
-    out_path = SCREENSHOT_DIR / filename
-    with mss.mss() as sct:
-        monitor = sct.monitors[1]
-        raw = sct.grab(monitor)
-        img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
-        img.save(out_path)
-    return out_path
+root = tk.Tk()
+root.title("Tovaro · Windows Assistant")
+folder = pathlib.Path.home() / "Tovaro"
+folder.mkdir(exist_ok=True)
+logging.basicConfig(
+    filename=folder / "actions.log",
+    format="%(asctime)s %(message)s",
+    level=logging.INFO,
+)
+stop = threading.Event()
+keyboard.add_hotkey("ctrl+alt+esc", stop.set)
+work = queue.Queue()
+status = tk.StringVar(value="Local mode · Ctrl+Alt+Esc stops all actions")
+tk.Label(root, textvariable=status).pack(padx=20, pady=12)
+tk.Button(root, text="STOP", bg="firebrick", fg="white", command=stop.set).pack(
+    fill="x"
+)
+entry = tk.Entry(root, width=40)
+entry.pack(pady=8)
+tk.Button(
+    root,
+    text="Review command (time or screenshot)",
+    command=lambda: work.put((entry.get(), None)),
+).pack()
 
 
-def execute_action(action: str, **kwargs) -> None:
-    if pyautogui is None:
-        print("Install dependencies first: pip install -r requirements.txt")
+def listen():
+    try:
+        recognizer = sr.Recognizer()
+        with sr.Microphone() as mic:
+            audio = recognizer.listen(mic, timeout=5, phrase_time_limit=5)
+        work.put((recognizer.recognize_sphinx(audio), None))
+    except Exception:
+        work.put(("Voice unavailable", None))
+
+
+tk.Button(
+    root,
+    text="Listen once · offline",
+    command=lambda: threading.Thread(target=listen, daemon=True).start(),
+).pack()
+
+
+def bridge(url, code):
+    session = requests.Session()
+    try:
+        token = (
+            session.post(url + "/claim", json={"text": code}, timeout=5)
+            .raise_for_status()
+            .json()["token"]
+        )
+        session.headers["Authorization"] = "Bearer " + token
+        while not stop.wait(1):
+            item = session.get(url + "/poll", timeout=4).raise_for_status().json()
+            if item:
+
+                def report(state, key=item["id"]):
+                    session.post(
+                        url + "/" + key + "/" + state, timeout=4
+                    ).raise_for_status()
+
+                work.put((item["action"], report))
+    except Exception:
+        stop.set()
+
+
+def pair():
+    url = (simpledialog.askstring("Pair", "HTTPS site origin") or "").rstrip("/")
+    if urlsplit(url).scheme != "https" and url not in (
+        "http://localhost:3000",
+        "http://localhost:8000",
+    ):
         return
-    pyautogui.FAILSAFE = True
-    if not confirm_action(action, str(kwargs)):
-        _log_action("BLOCKED", f"{action} {kwargs}")
-        print(f"Blocked '{action}' by safety check.")
+    code = simpledialog.askstring("Pair", "Single-use pairing code", show="*")
+    if code:
+        pairing.config(state="disabled")
+        status.set("Connecting · connection failure stops the assistant")
+        threading.Thread(
+            target=bridge, args=(url + "/api/v1/agent", code), daemon=True
+        ).start()
+
+
+pairing = tk.Button(root, text="Pair computer", command=pair)
+pairing.pack()
+
+
+def process():
+    if stop.is_set():
+        logging.info("Stopped")
+        root.destroy()
         return
-    _log_action(action, str(kwargs))
-
-    if action == "click":
-        pyautogui.click(kwargs["x"], kwargs["y"])
-    elif action == "type":
-        pyautogui.write(kwargs["text"], interval=0.02)
-    elif action == "press":
-        pyautogui.press(kwargs["key"])
-    elif action == "scroll":
-        pyautogui.scroll(kwargs.get("amount", -300))
-    else:
-        print(f"Unknown action: {action}")
-
-
-def main() -> None:
-    print("AI Command Center — Windows Desktop Agent")
-    print("Commands: 'snap' (capture screen), 'quit' (exit)")
-    while True:
+    if not work.empty():
+        command, report = work.get()
+        action = {
+            "take a screenshot": "screenshot",
+            "what time is it": "time",
+            "time": "time",
+            "screenshot": "screenshot",
+        }.get(command.strip().lower())
         try:
-            cmd = input("agent> ").strip().lower()
-            if cmd in {"quit", "exit"}:
-                break
-            elif cmd == "snap":
-                path = capture_screen()
-                if path:
-                    print(f"Saved screenshot: {path}")
-            elif cmd:
-                print(f"Received command: {cmd} (connect LLM planner to execute)")
-        except KeyboardInterrupt:
-            break
-    print("Agent stopped safely.")
+            if not action:
+                status.set("Use time or screenshot")
+            elif not messagebox.askyesno(
+                "Tovaro approval",
+                "Allow " + action + " on this computer?",
+                default="no",
+            ):
+                logging.info("Denied %s", action)
+                if report:
+                    report("denied")
+            elif not stop.is_set():
+                if report:
+                    report("executing")
+                if not stop.is_set():
+                    date = datetime.datetime.now()
+                    if action == "screenshot":
+                        path = folder / date.strftime("%Y%m%d-%H%M%S.png")
+                        image = ImageGrab.grab()
+                        if not stop.is_set():
+                            image.save(path)
+                        status.set(str(path))
+                    else:
+                        status.set(date.strftime("%H:%M:%S"))
+                    logging.info("Completed %s", action)
+                    if report:
+                        report("completed")
+        except Exception:
+            logging.error("Failed %s", action)
+            stop.set()
+    root.after(100, process)
 
 
-if __name__ == "__main__":
-    main()
+root.protocol("WM_DELETE_WINDOW", stop.set)
+process()
+root.mainloop()

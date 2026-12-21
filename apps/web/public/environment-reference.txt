@@ -1,0 +1,62 @@
+# Local defaults. Export settings before starting the API and worker.
+# Compose reads .env. Never put server secrets into NEXT_PUBLIC_*.
+APP_ENV=development
+APP_URL=http://localhost:3000
+CORS_ORIGINS=http://localhost:3000
+LOG_LEVEL=INFO
+# Required for cloud. Use a persistent PostgreSQL database and TLS when remote.
+# Local alternative: sqlite:///./acc.db (run commands in apps/api).
+DATABASE_URL=sqlite:///./acc.db
+# Compose only, mandatory. Choose a long random URL-safe alphanumeric value.
+POSTGRES_PASSWORD=
+# Set false after a separate alembic upgrade head in replicated deployments.
+AUTO_MIGRATE=true
+# Mandatory for production. Store securely and keep stable across API/worker.
+# python -c "import secrets;print(secrets.token_hex(32))"
+SECRET_KEY=
+# python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
+ENCRYPTION_KEY=
+
+# Frontend build time. Use the canonical HTTPS site origin in production.
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+# Leave blank for same-origin requests. API_URL is the internal Next proxy target.
+NEXT_PUBLIC_API_URL=
+API_URL=http://localhost:8000
+
+# Optional sign-in providers. Configure both values per provider.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+# Optional YouTube read access and Meta deletion signatures.
+YOUTUBE_CLIENT_ID=
+YOUTUBE_CLIENT_SECRET=
+YOUTUBE_REDIRECT_URI=http://localhost:3000/api/v1/connections/youtube/callback
+META_APP_SECRET=
+
+# SMTP STARTTLS required for verification, recovery, invitations and deletion.
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+MAIL_FROM=
+# Outreach only. Keep disabled until provider events and suppression are tested.
+LIVE_SENDING_ENABLED=false
+DAILY_MAIL_LIMIT=25
+# HMAC secret for signed inbox and mail events. Generate separately from SECRET_KEY.
+EVENT_SECRET=
+# Optional HTTPS integration services, see README for contracts.
+VERIFY_URL=
+VERIFY_TOKEN=
+DELIVERY_URL=
+DELIVERY_TOKEN=
+AD_SOURCE_URL=
+AD_TOKEN=
+# Optional local model endpoint. Configure model and API keys per workspace.
+OLLAMA_URL=http://localhost:11434/v1
+
+# Required for paid plans only. Recurring USD Stripe price IDs.
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_PRO_PRICE=
+STRIPE_AGENCY_PRICE=

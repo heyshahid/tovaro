@@ -1,4 +1,6 @@
 import logging
+from app.mail import notify
+from pydantic import Field, EmailStr
 import secrets
 import time
 from collections import defaultdict
@@ -20,28 +22,28 @@ from app.security import (
 logger = logging.getLogger("acc.auth")
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
-VALID_ROLES = {"Owner", "Admin", "Editor", "Viewer", "Client"}
+VALID_ROLES = {"Owner", "Admin", "Member", "Viewer", "Client"}
 _LOGIN_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
 
 
 class RegisterRequest(BaseModel):
-    email: str
+    email: EmailStr
     name: str
-    password: str
+    password: str = Field(min_length=10, max_length=256)
 
 
 class LoginRequest(BaseModel):
-    email: str
+    email: EmailStr
     password: str
 
 
 class ResetPasswordRequest(BaseModel):
-    email: str
+    email: EmailStr
 
 
 class ResetPasswordConfirm(BaseModel):
     token: str
-    new_password: str
+    new_password: str = Field(min_length=10, max_length=256)
 
 
 class VerifyEmailConfirm(BaseModel):
@@ -50,7 +52,7 @@ class VerifyEmailConfirm(BaseModel):
 
 class UserOut(BaseModel):
     id: str
-    email: str
+    email: EmailStr
     name: str
     is_verified: bool
 
@@ -81,9 +83,15 @@ def get_current_user_id(session_id: str | None) -> str | None:
         ).fetchone()
         if not row:
             return None
-        if row["revoked"] or row["expires_at"] < now or (row["last_active_at"] + SESSION_IDLE_TTL) < now:
+        if (
+            row["revoked"]
+            or row["expires_at"] < now
+            or (row["last_active_at"] + SESSION_IDLE_TTL) < now
+        ):
             return None
-        conn.execute("UPDATE sessions SET last_active_at = ? WHERE id = ?", (now, session_id))
+        conn.execute(
+            "UPDATE sessions SET last_active_at = ? WHERE id = ?", (now, session_id)
+        )
         return row["user_id"]
 
 
@@ -100,6 +108,10 @@ def require_workspace_role(
     if not row:
         raise HTTPException(status_code=403, detail="Not a member of this workspace")
     role = row["role"]
+    if role not in {"Owner", "Admin", "Member", "Client"} or (
+        role == "Client" and not allowed_roles
+    ):
+        raise HTTPException(403, "Client portal only")
     if allowed_roles and role not in allowed_roles:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     return role
@@ -109,7 +121,9 @@ def require_verified_user(user_id: str | None) -> None:
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
     with get_conn() as conn:
-        row = conn.execute("SELECT is_verified FROM users WHERE id = ?", (user_id,)).fetchone()
+        row = conn.execute(
+            "SELECT is_verified FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
     if not row or not row["is_verified"]:
         raise HTTPException(
             status_code=403,
@@ -146,7 +160,10 @@ def _consume_auth_token(raw_token: str, purpose: str) -> str:
         ).fetchone()
         if not row or row["used"] or row["expires_at"] < now:
             raise HTTPException(status_code=400, detail="Invalid or expired token")
-        conn.execute("UPDATE auth_tokens SET used = 1 WHERE token_hash = ?", (th,))
+        if not conn.execute(
+            "UPDATE auth_tokens SET used = 1 WHERE token_hash = ? AND used=0", (th,)
+        ).rowcount:
+            raise HTTPException(400, "Token already used")
         return row["user_id"]
 
 
@@ -165,7 +182,7 @@ def register(payload: RegisterRequest, response: Response):
             (user_id, email, payload.name.strip(), pw_hash, _now_iso()),
         )
     verify_tok = _issue_auth_token(user_id, "verify_email", 60 * 60 * 24)
-    logger.info("[DEV] Email verification token for %s: %s", email, verify_tok)
+    notify(email, "verify-email", verify_tok)
     sid = _create_session(user_id)
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
@@ -175,7 +192,9 @@ def register(payload: RegisterRequest, response: Response):
         secure=IS_PROD,
         max_age=SESSION_ABSOLUTE_TTL,
     )
-    return UserOut(id=user_id, email=email, name=payload.name.strip(), is_verified=False)
+    return UserOut(
+        id=user_id, email=email, name=payload.name.strip(), is_verified=False
+    )
 
 
 @router.post("/verify-email/confirm")
@@ -195,7 +214,10 @@ def login(payload: LoginRequest, request: Request, response: Response):
         _LOGIN_ATTEMPTS[key] = [t for t in _LOGIN_ATTEMPTS[key] if now - t < 60]
         if len(_LOGIN_ATTEMPTS[key]) >= 5:
             log_audit("system", email, "login_locked", f"ip={ip}")
-            raise HTTPException(status_code=429, detail="Too many login attempts. Try again in 1 minute.")
+            raise HTTPException(
+                status_code=429,
+                detail="Too many login attempts. Try again in 1 minute.",
+            )
 
     with get_conn() as conn:
         row = conn.execute(
@@ -229,7 +251,9 @@ def logout(response: Response, acc_session: str | None = Cookie(default=None)):
     if acc_session:
         with get_conn() as conn:
             conn.execute("UPDATE sessions SET revoked = 1 WHERE id = ?", (acc_session,))
-    response.delete_cookie(SESSION_COOKIE_NAME, httponly=True, samesite="lax", secure=IS_PROD)
+    response.delete_cookie(
+        SESSION_COOKIE_NAME, httponly=True, samesite="lax", secure=IS_PROD
+    )
     return {"status": "ok"}
 
 
@@ -259,7 +283,7 @@ def reset_password_request(payload: ResetPasswordRequest):
         row = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
     if row:
         tok = _issue_auth_token(row["id"], "reset_password", 60 * 15)
-        logger.info("[DEV] Password reset token for %s: %s", email, tok)
+        notify(email, "reset-password", tok)
     return {"status": "ok", "message": "If the email exists, a reset token was issued."}
 
 

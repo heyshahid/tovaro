@@ -5,6 +5,12 @@ from app.main import app
 
 
 class WorkflowsAndClipsTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        # Exercise token issuance without using a developer's SMTP account.
+        self.enterContext(patch("app.mail.send"))
+
+
     def _setup(self) -> tuple[TestClient, str, str]:
         client = TestClient(app)
         email = f"wf_{uuid.uuid4().hex[:8]}@example.com"

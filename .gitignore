@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 .venv/
+.venv-*/
 __pycache__/
 *.pyc
 
@@ -13,8 +14,11 @@ dist/
 .env
 .env.local
 *.db
+*.db-*
 *.sqlite
+*.sqlite-*
 *.sqlite3
+*.sqlite3-*
 
 # Media & Logs
 storage/
@@ -24,3 +28,4 @@ screenshots/
 desktop.ini
 .vercel
 .env*
+!/.env.example

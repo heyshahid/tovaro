@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 from fastapi import APIRouter, Cookie, HTTPException
-from app.db import get_conn, init_db
+from app.db import get_conn
 from app.models import (
     Workspace,
     WorkspaceCreate,
@@ -9,15 +9,18 @@ from app.models import (
     SocialAccountCreate,
     InboxMessage,
 )
-from app.routes.auth import get_current_user_id, log_audit, require_verified_user, require_workspace_role
+from app.routes.auth import (
+    get_current_user_id,
+    log_audit,
+    require_verified_user,
+    require_workspace_role,
+)
 from app.security import encrypt_secret
-from app.jobs import JOB_HISTORY, list_scheduled_jobs
 
-init_db()
 
 router = APIRouter(prefix="/api/v1", tags=["workspaces"])
 
-WRITE_ROLES = {"Owner", "Admin", "Editor"}
+WRITE_ROLES = {"Owner", "Admin", "Member"}
 
 
 def _workspace_exists(workspace_id: str) -> bool:
@@ -36,7 +39,7 @@ def list_workspaces(acc_session: str | None = Cookie(default=None)):
     with get_conn() as conn:
         rows = conn.execute(
             """
-            SELECT w.id, w.name, w.description, w.created_at
+            SELECT w.id, w.name, w.description, w.created_at,m.role
             FROM workspaces w
             JOIN workspace_members m ON m.workspace_id = w.id
             WHERE m.user_id = ?
@@ -48,7 +51,9 @@ def list_workspaces(acc_session: str | None = Cookie(default=None)):
 
 
 @router.post("/workspaces", response_model=Workspace)
-def create_workspace(payload: WorkspaceCreate, acc_session: str | None = Cookie(default=None)):
+def create_workspace(
+    payload: WorkspaceCreate, acc_session: str | None = Cookie(default=None)
+):
     uid = get_current_user_id(acc_session)
     if not uid:
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -88,22 +93,47 @@ def get_audit_logs(workspace_id: str, acc_session: str | None = Cookie(default=N
 def get_jobs(workspace_id: str, acc_session: str | None = Cookie(default=None)):
     uid = get_current_user_id(acc_session)
     require_workspace_role(workspace_id, uid, {"Owner"})
-    return {"scheduled": list_scheduled_jobs(), "history": JOB_HISTORY[-50:]}
+    with get_conn() as db:
+        records = [
+            dict(i)
+            for i in db.execute(
+                "SELECT id,state,kind,due,result,tries FROM tasks WHERE workspace_id=? ORDER BY created DESC LIMIT 100",
+                (workspace_id,),
+            ).fetchall()
+        ]
+    return {
+        "scheduled": [i for i in records if i["state"] in ("queued", "deferred")],
+        "history": [i for i in records if i["state"] not in ("queued", "deferred")],
+    }
 
 
 @router.post("/workspaces/{workspace_id}/agent/pair")
-def create_agent_pairing_code(workspace_id: str, acc_session: str | None = Cookie(default=None)):
+def create_agent_pairing_code(
+    workspace_id: str, acc_session: str | None = Cookie(default=None)
+):
     import secrets
 
     uid = get_current_user_id(acc_session)
     require_workspace_role(workspace_id, uid, WRITE_ROLES)
-    code = f"{secrets.randbelow(900000) + 100000}"
-    log_audit(workspace_id, uid or "", "desktop_agent_pair_code", code[-2:])
+    import time
+    from app.security import hash_token
+
+    require_verified_user(uid)
+    require_workspace_role(workspace_id, uid, {"Owner", "Admin"})
+    code = secrets.token_urlsafe(18)
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO devices VALUES(?,?,?,?,'pairing')",
+            (str(uuid4()), workspace_id, hash_token(code), int(time.time()) + 300),
+        )
+    log_audit(workspace_id, uid or "", "desktop_agent_pair_code", "issued")
     return {"pairing_code": code, "expires_in_seconds": 300}
 
 
 @router.get("/workspaces/{workspace_id}/accounts", response_model=list[SocialAccount])
-def list_social_accounts(workspace_id: str, acc_session: str | None = Cookie(default=None)):
+def list_social_accounts(
+    workspace_id: str, acc_session: str | None = Cookie(default=None)
+):
     uid = get_current_user_id(acc_session)
     require_workspace_role(workspace_id, uid)
     with get_conn() as conn:
@@ -115,7 +145,9 @@ def list_social_accounts(workspace_id: str, acc_session: str | None = Cookie(def
 
 
 @router.post("/accounts", response_model=SocialAccount)
-def connect_social_account(payload: SocialAccountCreate, acc_session: str | None = Cookie(default=None)):
+def connect_social_account(
+    payload: SocialAccountCreate, acc_session: str | None = Cookie(default=None)
+):
     uid = get_current_user_id(acc_session)
     require_workspace_role(payload.workspace_id, uid, WRITE_ROLES)
     require_verified_user(uid)
@@ -128,12 +160,12 @@ def connect_social_account(payload: SocialAccountCreate, acc_session: str | None
         handle=payload.handle,
         access_token=None,
         connected_at=now,
-        is_active=True,
+        is_active=False,
     )
     enc_tok = encrypt_secret(payload.access_token) if payload.access_token else None
     with get_conn() as conn:
         conn.execute(
-            "INSERT INTO social_accounts (id, workspace_id, platform, account_name, handle, access_token_enc, connected_at, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO social_accounts (id, workspace_id, platform, account_name, handle, access_token_enc, connected_at, is_active,status) VALUES (?, ?, ?, ?, ?, ?, ?, ?,'registered')",
             (
                 acc.id,
                 acc.workspace_id,
@@ -142,7 +174,7 @@ def connect_social_account(payload: SocialAccountCreate, acc_session: str | None
                 acc.handle,
                 enc_tok,
                 now.isoformat(),
-                1,
+                0,
             ),
         )
     log_audit(acc.workspace_id, uid or "", "account_connected", acc.id)
@@ -150,7 +182,9 @@ def connect_social_account(payload: SocialAccountCreate, acc_session: str | None
 
 
 @router.get("/workspaces/{workspace_id}/inbox", response_model=list[InboxMessage])
-def get_unified_inbox(workspace_id: str, acc_session: str | None = Cookie(default=None)):
+def get_unified_inbox(
+    workspace_id: str, acc_session: str | None = Cookie(default=None)
+):
     uid = get_current_user_id(acc_session)
     require_workspace_role(workspace_id, uid)
     with get_conn() as conn:
@@ -162,12 +196,23 @@ def get_unified_inbox(workspace_id: str, acc_session: str | None = Cookie(defaul
 
 
 @router.post("/inbox", response_model=InboxMessage)
-def add_inbox_message(payload: InboxMessage, acc_session: str | None = Cookie(default=None)):
+def add_inbox_message(
+    payload: InboxMessage, acc_session: str | None = Cookie(default=None)
+):
     uid = get_current_user_id(acc_session)
     require_workspace_role(payload.workspace_id, uid, WRITE_ROLES)
     with get_conn() as conn:
+        if not conn.execute(
+            "SELECT id FROM social_accounts WHERE id=? AND workspace_id=? AND platform=?",
+            (payload.account_id, payload.workspace_id, payload.platform.value),
+        ).fetchone():
+            raise HTTPException(403, "Account mismatch")
         conn.execute(
-            "INSERT INTO inbox_messages (id, workspace_id, account_id, platform, sender, message_type, content, is_read, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO threads(workspace_id,id) VALUES(?,?)",
+            (payload.workspace_id, payload.id),
+        )
+        conn.execute(
+            "INSERT INTO inbox_messages (id, workspace_id, account_id, platform, sender, message_type, content, is_read, received_at,thread_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,?)",
             (
                 payload.id,
                 payload.workspace_id,
@@ -178,6 +223,7 @@ def add_inbox_message(payload: InboxMessage, acc_session: str | None = Cookie(de
                 payload.content,
                 1 if payload.is_read else 0,
                 payload.received_at.isoformat(),
+                payload.id,
             ),
         )
     return payload

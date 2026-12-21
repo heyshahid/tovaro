@@ -33,11 +33,6 @@ export const COPY = {
     notes: "Client Notes",
     newPage: "New page",
   },
-  user: {
-    initials: "AH",
-    name: "Ahmad",
-    role: "Owner",
-  },
   workspaceHome: {
     title: "Workspace",
     description:
@@ -98,8 +93,9 @@ export const COPY = {
   },
   inbox: {
     title: "All messages and comments",
-    simulateButton: "Simulate incoming DM",
-    empty: "Your unified inbox is empty. Messages from connected accounts will appear here.",
+
+    empty:
+      "Your unified inbox is empty. Messages from connected accounts will appear here.",
     read: "Read",
     markRead: "Mark read",
   },
@@ -131,7 +127,8 @@ export const COPY = {
     platformsPlaceholder: "Ad platforms (e.g. Meta, Google, TikTok)",
     tagsPlaceholder: "Tags / keywords (comma separated)",
     trackButton: "Track competitor",
-    empty: "No competitors tracked yet. Add a competitor domain above to monitor ads and tags.",
+    empty:
+      "No competitors tracked yet. Add a competitor domain above to monitor ads and tags.",
   },
   repurpose: {
     formTitle: "Create Repurpose Workflow (Source → Destination)",
@@ -139,7 +136,8 @@ export const COPY = {
     removeWatermark: "Remove watermark",
     burnCaptions: "Burn-in captions",
     createButton: "Create workflow",
-    empty: "No repurpose workflows yet. Connect a source and destination above.",
+    empty:
+      "No repurpose workflows yet. Connect a source and destination above.",
     active: "Active",
     paused: "Paused",
   },

@@ -7,6 +7,12 @@ from app.security import decrypt_secret, encrypt_secret, mask_secret
 
 
 class SecurityAndIdorTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        # Exercise token issuance without using a developer's SMTP account.
+        self.enterContext(patch("app.mail.send"))
+
+
     def _register_user(self, client: TestClient, prefix: str, verified: bool = True) -> tuple[str, str]:
         email = f"{prefix}_{uuid.uuid4().hex[:8]}@example.com"
         res = client.post(

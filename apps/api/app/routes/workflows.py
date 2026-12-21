@@ -1,4 +1,3 @@
-import sqlite3
 from datetime import datetime, timezone
 from uuid import uuid4
 from fastapi import APIRouter, Cookie, HTTPException
@@ -7,7 +6,7 @@ from app.db import get_conn
 from app.routes.auth import get_current_user_id, require_workspace_role
 
 router = APIRouter(prefix="/api/v1", tags=["workflows"])
-WRITE_ROLES = {"Owner", "Admin", "Editor"}
+WRITE_ROLES = {"Owner", "Admin", "Member"}
 
 
 class WorkflowItemUpdate(BaseModel):
@@ -31,7 +30,9 @@ class ClipCreate(BaseModel):
 
 
 @router.post("/workflows/{workflow_id}/duplicate")
-def duplicate_workflow(workflow_id: str, acc_session: str | None = Cookie(default=None)):
+def duplicate_workflow(
+    workflow_id: str, acc_session: str | None = Cookie(default=None)
+):
     uid = get_current_user_id(acc_session)
     with get_conn() as conn:
         row = conn.execute(
@@ -74,45 +75,72 @@ def manual_fetch(
     uid = get_current_user_id(acc_session)
     with get_conn() as conn:
         wf = conn.execute(
-            "SELECT workspace_id, destination_platform FROM repurpose_workflows WHERE id = ?",
+            "SELECT workspace_id,is_active, source_platform,destination_platform FROM repurpose_workflows WHERE id = ?",
             (workflow_id,),
         ).fetchone()
         if not wf:
             raise HTTPException(status_code=404, detail="Workflow not found")
         require_workspace_role(wf["workspace_id"], uid, WRITE_ROLES)
 
+        if not wf["is_active"]:
+            raise HTTPException(409, "Workflow paused")
         incoming = items or []
+        if not incoming:
+            from app.security import decrypt_secret
+            from app.adapters.youtube import YouTubeAdapter
+
+            if wf["source_platform"].lower() != "youtube":
+                raise HTTPException(
+                    409,
+                    "Use Studio for text, URL or media intake. Automatic source fetch supports YouTube only.",
+                )
+            account = conn.execute(
+                "SELECT access_token_enc FROM social_accounts WHERE workspace_id=? AND platform='youtube' AND status='connected'",
+                (wf["workspace_id"],),
+            ).fetchone()
+            if not account or not account["access_token_enc"]:
+                raise HTTPException(409, "Connect YouTube first")
+            adapter = YouTubeAdapter()
+            token = decrypt_secret(account["access_token_enc"])
+            try:
+                for source in adapter.list_sources(token):
+                    incoming.extend(
+                        ManualFetchItem(**i)
+                        for i in adapter.fetch_new_items(token, source["id"])
+                    )
+            except Exception:
+                raise HTTPException(
+                    502, "YouTube fetch failed. Refresh the connection."
+                )
         inserted = 0
         now = datetime.now(timezone.utc).isoformat()
         for it in incoming:
-            try:
-                conn.execute(
-                    """
+            result = conn.execute(
+                """
                     INSERT INTO workflow_items
                     (id, workspace_id, workflow_id, source_item_id, destination_platform, title, caption, source_url, status, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?) ON CONFLICT DO NOTHING
                     """,
-                    (
-                        str(uuid4()),
-                        wf["workspace_id"],
-                        workflow_id,
-                        it.source_item_id,
-                        wf["destination_platform"],
-                        it.title,
-                        it.caption,
-                        it.source_url,
-                        now,
-                    ),
-                )
-                inserted += 1
-            except sqlite3.IntegrityError:
-                # Deduplicated by (workflow_id, source_item_id, destination_platform)
-                continue
+                (
+                    str(uuid4()),
+                    wf["workspace_id"],
+                    workflow_id,
+                    it.source_item_id,
+                    wf["destination_platform"],
+                    it.title,
+                    it.caption,
+                    it.source_url,
+                    now,
+                ),
+            )
+            inserted += result.rowcount
         return {"inserted": inserted}
 
 
 @router.get("/workflows/{workflow_id}/items")
-def list_workflow_items(workflow_id: str, acc_session: str | None = Cookie(default=None)):
+def list_workflow_items(
+    workflow_id: str, acc_session: str | None = Cookie(default=None)
+):
     uid = get_current_user_id(acc_session)
     with get_conn() as conn:
         wf = conn.execute(
@@ -180,14 +208,31 @@ def list_clips(
 
 @router.post("/clips")
 def create_clip(payload: ClipCreate, acc_session: str | None = Cookie(default=None)):
-    require_workspace_role(payload.workspace_id, get_current_user_id(acc_session), WRITE_ROLES)
-    if payload.end_sec <= payload.start_sec:
-        raise HTTPException(status_code=400, detail="end_sec must be greater than start_sec")
+    require_workspace_role(
+        payload.workspace_id, get_current_user_id(acc_session), WRITE_ROLES
+    )
+    if payload.start_sec < 0 or payload.end_sec <= payload.start_sec:
+        raise HTTPException(
+            status_code=400, detail="end_sec must be greater than start_sec"
+        )
     clip_id = str(uuid4())
     now = datetime.now(timezone.utc).isoformat()
     with get_conn() as conn:
         conn.execute(
             "INSERT INTO video_clips (id, workspace_id, source_item_id, title, start_sec, end_sec, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (clip_id, payload.workspace_id, payload.source_item_id, payload.title, payload.start_sec, payload.end_sec, now),
+            (
+                clip_id,
+                payload.workspace_id,
+                payload.source_item_id,
+                payload.title,
+                payload.start_sec,
+                payload.end_sec,
+                now,
+            ),
         )
-    return {"id": clip_id, "title": payload.title, "start_sec": payload.start_sec, "end_sec": payload.end_sec}
+    return {
+        "id": clip_id,
+        "title": payload.title,
+        "start_sec": payload.start_sec,
+        "end_sec": payload.end_sec,
+    }

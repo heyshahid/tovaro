@@ -19,7 +19,9 @@ class PlatformAdapter(ABC):
         """List channels, pages, or folders."""
 
     @abstractmethod
-    def fetch_new_items(self, access_token: str, source_id: str) -> list[dict[str, Any]]:
+    def fetch_new_items(
+        self, access_token: str, source_id: str
+    ) -> list[dict[str, Any]]:
         """Fetch new items from a source."""
 
     @abstractmethod

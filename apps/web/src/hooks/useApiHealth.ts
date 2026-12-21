@@ -4,8 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export type ApiHealthState = "checking" | "connected" | "offline";
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
 
 export function useApiHealth() {
   const [status, setStatus] = useState<ApiHealthState>("checking");

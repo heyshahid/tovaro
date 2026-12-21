@@ -9,7 +9,7 @@ export function KlyntLogo() {
         alt="Tovaro"
         className="h-9 w-9 rounded-lg object-cover shrink-0"
       />
-      <span className="text-lg font-bold tracking-tight text-[#0F172A]">
+      <span className="text-lg font-bold tracking-tight text-[var(--text)]">
         Tovaro
       </span>
     </span>

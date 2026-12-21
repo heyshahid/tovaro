@@ -2,6 +2,7 @@
 Plugin SDK Adapter Template
 Copy this file to `apps/api/app/adapters/<platform>.py` and implement each method.
 """
+
 from typing import Any
 from app.adapters.base import PlatformAdapter
 
@@ -23,7 +24,9 @@ class CustomPlatformAdapter(PlatformAdapter):
     def list_sources(self, access_token: str) -> list[dict[str, Any]]:
         return []
 
-    def fetch_new_items(self, access_token: str, source_id: str) -> list[dict[str, Any]]:
+    def fetch_new_items(
+        self, access_token: str, source_id: str
+    ) -> list[dict[str, Any]]:
         return []
 
     def publish(self, access_token: str, payload: dict[str, Any]) -> dict[str, Any]:

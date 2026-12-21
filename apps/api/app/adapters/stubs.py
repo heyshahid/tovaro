@@ -3,7 +3,9 @@ from app.adapters.base import PlatformAdapter
 
 
 class StubAdapter(PlatformAdapter):
-    def __init__(self, platform: str, role: str = "both", media: list[str] | None = None):
+    def __init__(
+        self, platform: str, role: str = "both", media: list[str] | None = None
+    ):
         self.platform = platform
         self.capabilities = {
             "role": role,
@@ -12,7 +14,10 @@ class StubAdapter(PlatformAdapter):
         }
 
     def connect(self, **kwargs) -> dict[str, Any]:
-        return {"status": "not_available_yet", "detail": f"{self.platform} is not available yet."}
+        return {
+            "status": "not_available_yet",
+            "detail": f"{self.platform} is not available yet.",
+        }
 
     def refresh(self, refresh_token: str) -> dict[str, Any]:
         return {"status": "not_available_yet"}
@@ -20,7 +25,9 @@ class StubAdapter(PlatformAdapter):
     def list_sources(self, access_token: str) -> list[dict[str, Any]]:
         return []
 
-    def fetch_new_items(self, access_token: str, source_id: str) -> list[dict[str, Any]]:
+    def fetch_new_items(
+        self, access_token: str, source_id: str
+    ) -> list[dict[str, Any]]:
         return []
 
     def publish(self, access_token: str, payload: dict[str, Any]) -> dict[str, Any]:

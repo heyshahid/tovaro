@@ -19,10 +19,12 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 
-init_db()
+logging.getLogger("httpx").setLevel(logging.WARNING)
+if os.getenv("AUTO_MIGRATE", "true") == "true":
+    init_db()
 
 app = FastAPI(
-    title="AI Command Center API",
+    title="Tovaro API",
     version="0.4.0",
     description="Unified Social, SEO/GEO, Sales Outreach & AI Agent Orchestrator",
 )
@@ -47,13 +49,20 @@ _RATE_BUCKET: dict[str, list[float]] = defaultdict(list)
 @app.middleware("http")
 async def harden_requests(request: Request, call_next):
     # CSRF Origin check for cookie-authenticated state-changing requests
-    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and "acc_session" in request.cookies:
+    if (
+        request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and "acc_session" in request.cookies
+    ):
         origin = request.headers.get("origin")
         if origin and origin not in cors_origins:
-            return JSONResponse(status_code=403, content={"detail": "CSRF origin rejected"})
+            return JSONResponse(
+                status_code=403, content={"detail": "CSRF origin rejected"}
+            )
 
     # Request size limit (10 MB)
     content_length = request.headers.get("content-length")
+    if content_length and (not content_length.isdecimal() or len(content_length) > 10):
+        return JSONResponse(status_code=400, content={"detail": "Invalid length"})
     if content_length and int(content_length) > 10 * 1024 * 1024:
         return JSONResponse(status_code=413, content={"detail": "Request too large"})
 
@@ -68,6 +77,18 @@ async def harden_requests(request: Request, call_next):
     return await call_next(request)
 
 
+from app.routes import access
+from app.routes import billing
+from app.routes import studio
+from app.routes import devices
+
+from app.routes import command
+
+app.include_router(command.router)
+app.include_router(devices.router)
+app.include_router(studio.router)
+app.include_router(billing.router)
+app.include_router(access.router)
 app.include_router(auth_router)
 app.include_router(workspaces_router)
 app.include_router(automations_router)

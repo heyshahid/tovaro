@@ -26,7 +26,9 @@ def run_idempotent_job(job_name: str, fn, max_retries: int = 3):
             )
             return result
         except Exception as exc:
-            logger.warning("Job %s failed (attempt %d/%d): %s", job_name, attempt, max_retries, exc)
+            logger.warning(
+                "Job %s failed (attempt %d/%d): %s", job_name, attempt, max_retries, exc
+            )
             if attempt == max_retries:
                 JOB_HISTORY.append(
                     {
@@ -37,7 +39,7 @@ def run_idempotent_job(job_name: str, fn, max_retries: int = 3):
                     }
                 )
             else:
-                time.sleep(min(2 ** attempt, 8))
+                time.sleep(min(2**attempt, 8))
     return None
 
 

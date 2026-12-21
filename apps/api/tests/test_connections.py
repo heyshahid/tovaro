@@ -8,6 +8,12 @@ from app.db import get_conn
 
 
 class ConnectionsOAuthTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        # Exercise token issuance without using a developer's SMTP account.
+        self.enterContext(patch("app.mail.send"))
+
+
     def _setup_user_and_ws(self, verified: bool = True) -> tuple[TestClient, str]:
         client = TestClient(app)
         email = f"conn_{uuid.uuid4().hex[:8]}@example.com"
@@ -27,6 +33,7 @@ class ConnectionsOAuthTests(unittest.TestCase):
         res = client.post(f"/api/v1/connections/youtube/start?workspace_id={ws_id}")
         self.assertEqual(res.status_code, 403)
 
+    @patch.dict("os.environ",{"YOUTUBE_CLIENT_ID":"test","YOUTUBE_CLIENT_SECRET":"test"})
     def test_oauth_callback_bad_expired_replayed_and_valid(self):
         client, ws_id = self._setup_user_and_ws(verified=True)
         start = client.post(f"/api/v1/connections/youtube/start?workspace_id={ws_id}").json()
