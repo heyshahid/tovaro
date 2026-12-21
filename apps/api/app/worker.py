@@ -163,7 +163,7 @@ def tick(scope=""):
         )
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and os.getenv("VERCEL") != "1":
     if os.getenv("AUTO_MIGRATE", "true") == "true":
         init_db()
     scheduler = BlockingScheduler(timezone="UTC")

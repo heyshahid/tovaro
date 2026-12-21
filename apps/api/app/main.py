@@ -20,7 +20,8 @@ logging.basicConfig(
 )
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
-if os.getenv("AUTO_MIGRATE", "true") == "true":
+# Apply Alembic separately on Vercel, never during a function cold start.
+if os.getenv("VERCEL") != "1" and os.getenv("AUTO_MIGRATE", "true") == "true":
     init_db()
 
 app = FastAPI(

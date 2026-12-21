@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
     return [{ source: "/login", destination: "/signin", permanent: true }];
   },
   async rewrites() {
+    // Vercel routes requests to the Python service before Next.js.
+    if (process.env.VERCEL === "1") return [];
     const base = process.env.API_URL || "http://localhost:8000";
     return ["/api/:path*", "/health"].map((source) => ({
       source,
